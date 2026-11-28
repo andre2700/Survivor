@@ -19,14 +19,14 @@ import { getStage } from '../data/stages';
 import type { GameScene, RunResult } from './GameScene';
 import { formatTime } from './HudScene';
 
-function dim(scene: Phaser.Scene, alpha = 0.72) {
+export function dim(scene: Phaser.Scene, alpha = 0.72) {
   const { height } = VIEW;
   scene.add.image(-VIEW.bleed, 0, 'vignette').setOrigin(0).setDisplaySize(VIEW.screenWidth, height).setDepth(-1);
   return scene.add.rectangle(-VIEW.bleed, 0, VIEW.screenWidth, height, 0x0b0a14, alpha).setOrigin(0).setInteractive().setDepth(-2);
 }
 
 /** Raios de luz girando atrás de um título (vitória, nível). */
-function rays(scene: Phaser.Scene, x: number, y: number, color: number) {
+export function rays(scene: Phaser.Scene, x: number, y: number, color: number) {
   const g = scene.add.graphics({ x, y }).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.18);
   g.fillStyle(color, 1);
   for (let i = 0; i < 12; i++) {
@@ -235,7 +235,7 @@ export function tutorialBubble(scene: Phaser.Scene, x: number, y: number, msg: s
 }
 
 /** Diminui a fonte do texto até caber em `maxW` × `maxH` (quebrando linhas se tiver quebra automática). */
-function fitText(t: Phaser.GameObjects.Text, maxW: number, maxH: number, minSize: number) {
+export function fitText(t: Phaser.GameObjects.Text, maxW: number, maxH: number, minSize: number) {
   let size = parseFloat(String(t.style.fontSize));
   const wraps = !!t.style.wordWrapWidth;
   while (size > minSize && (t.height > maxH || (!wraps && t.width > maxW))) {

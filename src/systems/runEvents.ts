@@ -20,6 +20,8 @@ import { moveSpeed } from '../core/stats';
 import { waveClock } from './dev';
 import { loadSave, writeSave } from './save';
 import { sfx } from './sfx';
+import { vibrate } from './settings';
+import { CHEST_TIERS, MIMIC, rollTier, type ChestTier } from './chests';
 
 /** Ponto de interesse: a HUD mostra uma seta na borda da tela quando ele está fora da vista. */
 export interface Poi {
@@ -30,6 +32,18 @@ export interface Poi {
 
 interface Chest {
   img: Phaser.GameObjects.Image;
+  tier: ChestTier;
+  /** um mímico disfarçado: respira em vez de flutuar (quem repara, desconfia) */
+  mimic: boolean;
+  glow?: Phaser.GameObjects.Image;
+}
+
+export interface ChestOptions {
+  /** baú fixo; sem isso sorteia (a Sorte puxa para os melhores) a partir de `min` */
+  tier?: ChestTier;
+  min?: ChestTier;
+  /** pode ser um mímico (só os baús do mapa; nunca o de chefe) */
+  mimic?: boolean;
 }
 
 interface Captive {
@@ -263,7 +277,7 @@ export class RunEvents {
 
   private startChest() {
     const { x, y } = this.away(260, 340);
-    this.placeChest(x, y);
+    this.placeChest(x, y, { mimic: Math.random() < MIMIC.chance && this.scene.elapsed > MIMIC.after });
     this.guard(x, y, 7, 46);
     if (this.clock > 300) {
       const pool = this.pool();
@@ -271,42 +285,60 @@ export class RunEvents {
     }
   }
 
-  /** Baú no chão (abre ao encostar): eventos e chefes do início e do meio. */
-  placeChest(x: number, y: number) {
-    const img = this.scene.add.image(x, y, 'atlas', frameName('chest')).setOrigin(0.5, 0.9).setDepth(y).setScale(1.2);
-    this.scene.tweens.add({ targets: img, y: y - 3, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-    this.chests.push({ img });
+  /** Baú no chão (abre ao encostar): eventos e chefes. Madeira, prata ou ouro; às vezes um mímico. */
+  placeChest(x: number, y: number, opts: ChestOptions = {}) {
+    const sc = this.scene;
+    // o mímico se disfarça de baú de madeira
+    const tier: ChestTier = opts.mimic ? 0 : opts.tier ?? rollTier(sc.stats.luck, opts.min ?? 0);
+    const img = sc.add.image(x, y, 'atlas', frameName(CHEST_TIERS[tier].closed)).setOrigin(0.5, 0.9).setDepth(y).setScale(1.2);
+    if (opts.mimic) {
+      // respira devagar, sem flutuar: o único sinal de que tem algo errado
+      sc.tweens.add({ targets: img, scaleY: 1.27, scaleX: 1.16, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    } else {
+      sc.tweens.add({ targets: img, y: y - 3, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    }
+    // prata e ouro brilham no chão (dá para ver de longe que vale a pena)
+    let glow: Phaser.GameObjects.Image | undefined;
+    if (tier > 0) {
+      glow = sc.add.image(x, y - 2, 'atlas', frameName('aura')).setTint(CHEST_TIERS[tier].color).setBlendMode(Phaser.BlendModes.ADD)
+        .setScale(0.32 + tier * 0.06, 0.13 + tier * 0.02).setDepth(LAYER.groundFx).setAlpha(0.8);
+      sc.tweens.add({ targets: glow, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
+    }
+    this.chests.push({ img, tier, mimic: !!opts.mimic, glow });
   }
 
   private updateChests() {
-    const p = this.scene.player;
-    this.chests = this.chests.filter((c) => {
-      if ((p.x - c.img.x) ** 2 + (p.y - c.img.y) ** 2 > 22 * 22) return true;
-      this.openChest(c.img.x, c.img.y);
-      c.img.destroy();
-      return false;
-    });
+    const sc = this.scene;
+    const p = sc.player;
+    if (sc.state !== 'playing') return;
+    const hit = this.chests.find((c) => (p.x - c.img.x) ** 2 + (p.y - c.img.y) ** 2 <= 22 * 22);
+    if (!hit) return;
+    this.chests = this.chests.filter((c) => c !== hit);
+    const { x } = hit.img;
+    const y = hit.img.y;
+    hit.img.destroy();
+    hit.glow?.destroy();
+    sc.completed.add('chest');
+    if (hit.mimic) this.springMimic(x, y);
+    else {
+      sc.impact(x, y, CHEST_TIERS[hit.tier].color, 2);
+      sfx('chest');
+      sc.openChest(hit.tier);
+    }
   }
 
-  /** Recompensa do baú: +1 nível numa arma, ouro ou cura completa. */
-  private openChest(x: number, y: number) {
+  /** O baú era um mímico: acorda na cara do herói, mais forte que os das Ruínas; vencê-lo deixa um baú de verdade. */
+  private springMimic(x: number, y: number) {
     const sc = this.scene;
-    sc.completed.add('chest');
-    sc.impact(x, y, 0xffd86a, 2);
-    sfx('chest');
-    const r = Math.random();
-    const owned = sc.ownedWeapons;
-    if (r < 0.5 && owned.length) {
-      const w = owned[Math.floor(Math.random() * owned.length)];
-      sc.devWeapon(1, w.id);
-      sc.floatText(x, y - 20, 'ARMA +1 NÍVEL!', '#ffd86a', true);
-    } else if (r < 0.8) {
-      for (let i = 0; i < 16; i++) sc.dropPickup('coin', x + Phaser.Math.Between(-24, 24), y + Phaser.Math.Between(-18, 18), 3);
-      sc.floatText(x, y - 20, 'TESOURO!', '#ffd86a', true);
-    } else {
-      sc.hp = sc.stats.maxHp;
-      sc.floatText(x, y - 20, 'VIDA CHEIA!', '#38b764', true);
-    }
+    const e = sc.spawnSleeper('mimic', x, y);
+    if (!e) return;
+    e.hp *= MIMIC.hp;
+    e.maxHp *= MIMIC.hp;
+    sc.wake(e);
+    e.tag = 'chestMimic';
+    sc.cameras.main.shake(260, 0.012);
+    vibrate([40, 30, 80]);
+    sc.events.emit('announce', 'ERA UM MÍMICO!');
   }
 
   // ---------- Prisioneiro e aliado ----------
@@ -1047,7 +1079,11 @@ export class RunEvents {
     } else if (e.tag === 'surprise') {
       sc.completed.add('surpriseBoss');
       if (sc.miniBoss === e) sc.miniBoss = null;
-      this.placeChest(e.x, e.y);
+      this.placeChest(e.x, e.y, { min: 1 });
+    } else if (e.tag === 'chestMimic') {
+      // o mímico engoliu um baú de verdade (e dos bons)
+      sc.events.emit('announce', 'O MÍMICO GUARDAVA UM BAÚ DE VERDADE!');
+      this.placeChest(e.x, e.y, { min: 1 });
     }
   }
 
@@ -1062,7 +1098,7 @@ export class RunEvents {
 
   /** Para onde as setas da HUD apontam. */
   pois(): Poi[] {
-    const list: Poi[] = this.chests.map((c) => ({ x: c.img.x, y: c.img.y, color: 0xffd86a }));
+    const list: Poi[] = this.chests.map((c) => ({ x: c.img.x, y: c.img.y, color: CHEST_TIERS[c.tier].color }));
     if (this.captive) list.push({ x: this.captive.img.x, y: this.captive.img.y, color: 0x8cf08a });
     if (this.golden?.active) list.push({ x: this.golden.x, y: this.golden.y, color: 0xffd84a });
     this.surprises = this.surprises.filter((e) => e.active && e.tag === 'surprise');

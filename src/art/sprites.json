@@ -81,6 +81,21 @@
  "chest": {
   "hd": 2
  },
+ "chest_gold": {
+  "hd": 2
+ },
+ "chest_gold_open": {
+  "hd": 2
+ },
+ "chest_open": {
+  "hd": 2
+ },
+ "chest_silver": {
+  "hd": 2
+ },
+ "chest_silver_open": {
+  "hd": 2
+ },
  "cobweb": {
   "hd": 2
  },

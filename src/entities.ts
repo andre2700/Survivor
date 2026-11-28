@@ -23,7 +23,7 @@ export class Enemy extends Phaser.GameObjects.Image {
   /** último aviso de "RESISTIU" (s) */
   resistShownAt = -99;
   /** papel num evento: guarda de baú/jaula, goblin dourado, chefe surpresa, guerreiro de tribo */
-  tag: '' | 'guard' | 'golden' | 'surprise' | 'tribe' | 'sleeper' | 'procession' | 'bell' | 'portal' | 'echo' = '';
+  tag: '' | 'guard' | 'golden' | 'surprise' | 'tribe' | 'sleeper' | 'procession' | 'bell' | 'portal' | 'echo' | 'chestMimic' = '';
   /** parado no mapa (gárgula de pedra, mímico): acorda quando o herói chega a esta distância; 0 = acordado */
   sleeping = 0;
   /** furioso (pouca vida), já se levantou/dividiu uma vez, apressado pelo uivo da matilha */

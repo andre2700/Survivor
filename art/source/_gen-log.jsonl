@@ -363,3 +363,8 @@
 {"at":"2026-10-28T16:45:07.823Z","model":"lyria-3-pro-preview","out":"screenshots/musica-ia2/ruinas_a.mp3","tokens":1009}
 {"at":"2026-10-28T16:45:24.209Z","model":"lyria-3-pro-preview","out":"screenshots/musica-ia2/pico_a.mp3","tokens":1229}
 {"at":"2026-10-28T16:46:12.172Z","model":"lyria-3-pro-preview","out":"screenshots/musica-ia2/chefe_final_b.mp3","tokens":1706}
+{"at":"2026-11-28T07:15:45.267Z","model":"gemini-3.1-flash-image","out":"art/source/chest_open.png","tokens":1732}
+{"at":"2026-11-28T07:15:45.536Z","model":"gemini-3.1-flash-image","out":"art/source/chest_silver.png","tokens":1711}
+{"at":"2026-11-28T07:15:45.957Z","model":"gemini-3.1-flash-image","out":"art/source/chest_gold.png","tokens":1765}
+{"at":"2026-11-28T07:15:53.125Z","model":"gemini-3.1-flash-image","out":"art/source/chest_silver_open.png","tokens":1762}
+{"at":"2026-11-28T07:15:53.566Z","model":"gemini-3.1-flash-image","out":"art/source/chest_gold_open.png","tokens":1804}

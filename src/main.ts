@@ -13,6 +13,7 @@ import { MissionsScene } from './scenes/MissionsScene';
 import { SettingsScene } from './scenes/SettingsScene';
 import { GameOverScene, LevelUpScene, PauseScene, VictoryScene } from './scenes/OverlayScenes';
 import { EndingScene } from './scenes/EndingScene';
+import { ChestScene } from './scenes/ChestScene';
 import { setupNative } from './native';
 import { retryMusic } from './systems/music';
 import { installI18n } from './i18n';
@@ -101,7 +102,7 @@ async function start() {
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     physics: { default: 'arcade', arcade: { gravity: { x: 0, y: 0 }, debug: false } },
     input: { activePointers: 3 },
-    scene: [BootScene, MenuScene, StageScene, ShopScene, EquipScene, PetScene, MissionsScene, SettingsScene, GameScene, HudScene, LevelUpScene, PauseScene, VictoryScene, EndingScene, GameOverScene, DevScene],
+    scene: [BootScene, MenuScene, StageScene, ShopScene, EquipScene, PetScene, MissionsScene, SettingsScene, GameScene, HudScene, LevelUpScene, ChestScene, PauseScene, VictoryScene, EndingScene, GameOverScene, DevScene],
   });
 
   (window as unknown as { __game: Phaser.Game }).__game = game;

@@ -603,6 +603,12 @@ export const ART = {
   },
   // objetos dos eventos (no lugar dos provisórios desenhados por código)
   chest: { h: 22, shadow: true, prompt: `a single closed wooden treasure chest with gold trim and a golden lock, front view, like a top-down RPG map object` },
+  // baús da partida: madeira (1 prêmio), prata (3) e ouro (5), fechados e abertos (a luz que sai é desenhada pelo jogo)
+  chest_silver: { h: 22, shadow: true, edit: 'chest', prompt: 'turn it into a SILVER treasure chest: dark blue-grey wood with polished shiny silver metal bands, silver corners and a silver lock with a small blue gem' },
+  chest_gold: { h: 23, shadow: true, edit: 'chest', prompt: 'turn it into a luxurious GOLDEN treasure chest: the whole chest made of shiny gold with ornate gold trim and engravings, and a big red ruby on the lock' },
+  chest_open: { h: 30, shadow: true, edit: 'chest', prompt: 'the lid is now WIDE OPEN, swung up and back, showing the inside of the chest full of glittering gold coins and a few gems' },
+  chest_silver_open: { h: 30, shadow: true, edit: 'chest_silver', prompt: 'the lid is now WIDE OPEN, swung up and back, showing the inside of the chest full of glittering gold coins and blue gems' },
+  chest_gold_open: { h: 31, shadow: true, edit: 'chest_gold', prompt: 'the lid is now WIDE OPEN, swung up and back, showing the inside of the chest overflowing with gold coins, jewels and a golden crown' },
   bomb: { h: 16, prompt: `a single round black cartoon bomb with a short lit fuse sparkling, like a top-down RPG map item` },
   dirt: { w: 72, prompt: `a flat irregular patch of bare brown dirt ground with a few small pebbles, seen from directly above, organic blob shape, like a top-down RPG map decal` },
   dirt2: { w: 64, prompt: `a flat irregular patch of bare brown dirt ground with tiny grass bits around the edges, seen from directly above, elongated organic shape, like a top-down RPG map decal` },

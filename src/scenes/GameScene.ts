@@ -42,6 +42,7 @@ import { ItemEffects } from '../systems/itemEffects';
 import { activeEffects, addItems, bestEquippedRarity, equipmentModifiers, nextUid } from '../systems/inventory';
 import { RARITIES as ITEM_RARITIES, dropLevel, lootCount, makeItem, rollRarity, EFFECT_RARITY, type ItemInstance } from '../data/items';
 import { FONT, px } from '../ui/theme';
+import { FRENZY, rollChest, type ChestPrize, type ChestTier } from '../systems/chests';
 
 /**
  * Camadas de desenho. Personagens usam a coordenada Y como profundidade (quem está mais
@@ -232,7 +233,14 @@ export class GameScene extends Phaser.Scene {
   endless = false;
   private endlessStart = 0;
   private bossesSpawned = 0;
-  state: 'playing' | 'levelup' | 'paused' | 'victory' | 'over' = 'playing';
+  state: 'playing' | 'levelup' | 'chest' | 'paused' | 'victory' | 'over' = 'playing';
+  /** baú sendo aberto (a ChestScene lê) */
+  chestOpen: { tier: ChestTier; prizes: ChestPrize[] } | null = null;
+  /** frenesi do baú: mais dano e velocidade até este instante (s) */
+  frenzyUntil = 0;
+  private frenzyAura?: Phaser.GameObjects.Image;
+  /** raridades dos itens que saíram dos baús (entram no baú do fim da partida) */
+  private chestItems: number[] = [];
 
   facing = new Phaser.Math.Vector2(1, 0);
   /** Vetor do joystick virtual (preenchido pela HUD). */
@@ -382,6 +390,10 @@ export class GameScene extends Phaser.Scene {
     this.bellBoost = 0;
     this.traps = [];
     this.angryTrees = [];
+    this.chestOpen = null;
+    this.frenzyUntil = 0;
+    this.frenzyAura = undefined;
+    this.chestItems = [];
     this.slide.set(0, 0);
     this.darkness = null;
     this.webUntil = 0;
@@ -520,7 +532,88 @@ export class GameScene extends Phaser.Scene {
 
   /** Atributos atuais = base + personagem + progressão permanente + cartas da partida. */
   recomputeStats() {
-    this.stats = combine(BASE_STATS, [...this.baseMods, ...loadoutModifiers(this.loadout)]);
+    this.stats = combine(BASE_STATS, [...this.baseMods, ...loadoutModifiers(this.loadout), ...this.frenzyMods()]);
+  }
+
+  /** Frenesi do baú (temporário). */
+  private frenzyMods(): Modifier[] {
+    if (this.frenzyUntil <= this.elapsed) return [];
+    return [
+      { stat: 'power', flat: FRENZY.power },
+      { stat: 'attackSpeed', flat: FRENZY.attackSpeed },
+      { stat: 'moveSpeed', pct: FRENZY.moveSpeed },
+    ];
+  }
+
+  private updateFrenzy() {
+    if (!this.frenzyUntil) return;
+    if (this.elapsed >= this.frenzyUntil) {
+      this.frenzyUntil = 0;
+      this.recomputeStats();
+      this.frenzyAura?.destroy();
+      this.frenzyAura = undefined;
+      return;
+    }
+    const left = this.frenzyUntil - this.elapsed;
+    // pisca nos 2 s finais para avisar que vai acabar
+    this.frenzyAura?.setPosition(this.player.x, this.player.y + 4).setAlpha(left < 2 ? 0.35 + 0.35 * Math.abs(Math.sin(this.elapsed * 12)) : 0.75);
+    if (this.frame % 3 === 0) this.flames.emitParticleAt(this.player.x + Phaser.Math.Between(-7, 7), this.player.y + Phaser.Math.Between(-4, 6));
+  }
+
+  // ---------- Baú ----------
+
+  /** Abre um baú: sorteia os prêmios, pausa e mostra a abertura (ChestScene). */
+  openChest(tier: ChestTier) {
+    if (this.state !== 'playing') return;
+    const prizes = rollChest(tier, {
+      loadout: this.loadout, luck: this.stats.luck, hurt: this.hp < this.stats.maxHp - 0.5, stage: this.stageIndex, tier: this.tier,
+    });
+    this.chestOpen = { tier, prizes };
+    this.state = 'chest';
+    this.joy.x = this.joy.y = 0;
+    this.scene.pause();
+    this.scene.pause('Hud');
+    this.scene.launch('Chest');
+  }
+
+  /** Fim da abertura do baú: entrega os prêmios e volta à partida. */
+  closeChest() {
+    const open = this.chestOpen;
+    if (!open) return;
+    this.chestOpen = null;
+    const { x, y } = this.player;
+    for (const p of open.prizes) {
+      if (p.kind === 'gold') {
+        // chuva de moedas em volta do herói
+        const n = 18;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2;
+          const r = Phaser.Math.Between(26, 60);
+          this.dropPickup('coin', x + Math.cos(a) * r, y + Math.sin(a) * r, p.amount / n);
+        }
+      } else if (p.kind === 'heal') {
+        this.hp = this.stats.maxHp;
+      } else if (p.kind === 'frenzy') {
+        this.frenzyUntil = this.elapsed + FRENZY.time;
+        this.frenzyAura ??= this.add.image(x, y, 'atlas', frameName('aura')).setTint(0xff5a3a).setBlendMode(Phaser.BlendModes.ADD).setScale(0.5, 0.2).setDepth(LAYER.groundFx);
+        this.floatText(x, y - 22, 'FRENESI!', '#ff7a4a', true);
+      } else if (p.kind === 'magnet') {
+        for (const g of this.pickups.items) if (g.active && g.kind === 'gem') g.magnet = true;
+      } else if (p.kind === 'item') {
+        this.chestItems.push(p.rarity);
+      }
+    }
+    // armas e cartas já entraram no loadout no sorteio
+    const oldMax = this.stats.maxHp;
+    this.recomputeStats();
+    if (this.stats.maxHp > oldMax) this.hp += this.stats.maxHp - oldMax;
+    this.weapons.sync(this.loadout.weapons);
+    this.scene.stop('Chest');
+    this.state = 'playing';
+    this.scene.resume();
+    this.scene.resume('Hud');
+    this.levelUpBurst();
+    if (this.pendingLevels > 0) this.openLevelUp();
   }
 
   /** Atributos se `extra` fosse somado (para mostrar "antes → depois" nas cartas). */
@@ -534,6 +627,7 @@ export class GameScene extends Phaser.Scene {
     this.frame++;
 
     this.updatePlayer();
+    this.updateFrenzy();
     this.updateEnemies(dt);
     this.weapons.update(dt);
     this.enemySkills.update(dt);
@@ -1125,7 +1219,7 @@ export class GameScene extends Phaser.Scene {
         this.time.delayedCall(1500, () => this.openVictory());
       } else if (!final) {
         // chefe do início ou do meio: baú de recompensa e um respiro de vida
-        this.runEvents.placeChest(x, y);
+        this.runEvents.placeChest(x, y, { tier: this.bossesDown >= 2 ? 2 : 1 });
         this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.maxHp * 0.3);
         this.events.emit('announce', 'CHEFE DERROTADO! UM BAÚ FICOU PARA TRÁS');
       } else {
@@ -1515,6 +1609,13 @@ export class GameScene extends Phaser.Scene {
     this.runEvents.start(list[this.devEventIndex++ % list.length]);
   }
 
+  /** Baú perto do herói (madeira, prata, ouro ou mímico). */
+  devChest(kind: ChestTier | 'mimic') {
+    const x = this.player.x + (this.facing.x >= 0 ? 50 : -50);
+    const y = this.player.y + 24;
+    this.runEvents.placeChest(x, y, kind === 'mimic' ? { tier: 0, mimic: true } : { tier: kind });
+  }
+
   devBoss() {
     this.spawnBoss(Math.min(2, this.bossesCalled++));
   }
@@ -1776,6 +1877,8 @@ export class GameScene extends Phaser.Scene {
     const ilvl = dropLevel(this.stageIndex, this.tier);
     const bonus = this.stageIndex * 0.08 + this.tier * 0.15 + this.bossesDown * 0.1;
     this.loot = Array.from({ length: n }, (_, i) => makeItem(nextUid(save), rollRarity(this.stats.luck, bonus, this.bossDown && i === 0 ? EFFECT_RARITY : 0), ilvl));
+    // itens guardados nos baús da partida
+    for (const r of this.chestItems) this.loot.push(makeItem(nextUid(save), r, ilvl));
     addItems(save, this.loot);
     save.newItems = (save.newItems ?? 0) + this.loot.length;
     this.grantPetRewards(save);
