@@ -603,6 +603,20 @@ export const ART = {
   },
   // objetos dos eventos (no lugar dos provisórios desenhados por código)
   chest: { h: 22, shadow: true, prompt: `a single closed wooden treasure chest with gold trim and a golden lock, front view, like a top-down RPG map object` },
+  // o Observador: criatura misteriosa e rara (easter egg), destoa do resto de propósito; nada de sangue (classificação livre)
+  observer: {
+    h: 74, hd: 3, shadow: true, role: 'sleeper', body: 'biped', pro: true,
+    prompt: `an unsettling mysterious creature: an impossibly tall and extremely thin humanoid figure, pale ash-grey skin, a smooth completely blank oval face with NO eyes, NO nose and NO mouth, arms far too long hanging down past its knees with long thin jointed fingers, slightly hunched narrow shoulders, wearing a tattered faded black cloak, muted desaturated colors, eerie but not gory, no blood, ${CHAR}, standing perfectly still`,
+    poses: {
+      idle: 'standing perfectly still and upright, long arms hanging straight down, blank face turned toward the viewer',
+      walk_a: 'walking with a long unnatural stride, the NEAR leg far forward, long arms swaying stiffly',
+      walk_b: 'walking with a long unnatural stride, the FAR leg far forward, long arms swaying stiffly',
+      windup: 'standing still with its head tilted sideways at an unnatural angle, as if curious',
+      attack: 'leaning far forward and reaching out to the RIGHT with both impossibly long arms and spread thin fingers',
+      hurt: 'flinching back, long arms raised in front of its blank face',
+      death: 'fading away: the body dissolving into grey smoke from the feet up',
+    },
+  },
   // blocos de parede (barreiras do terreno): postos lado a lado formam muros, corredores e salas
   ruin_wall_block: { w: 30, shadow: true, ref: 'ruined_wall', prompt: 'a single chunky block-shaped SECTION of an old crumbling grey stone brick wall, about as wide as it is tall, flat straight left and right sides (made to be placed side by side in a row), a little green moss on top, front view, like a top-down RPG map wall piece' },
   ruin_wall_block2: { w: 30, shadow: true, ref: 'ruined_wall', prompt: 'a single chunky block-shaped SECTION of an old crumbling grey stone brick wall, about as wide as it is tall, a few cracked and missing bricks, ivy hanging on one side, flat straight left and right sides (made to be placed side by side in a row), front view, like a top-down RPG map wall piece' },

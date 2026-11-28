@@ -804,6 +804,18 @@
    "death"
   ]
  },
+ "observer": {
+  "hd": 3,
+  "frames": 6,
+  "slots": [
+   "idle",
+   "walk_a",
+   "walk_b",
+   "windup",
+   "attack",
+   "hurt"
+  ]
+ },
  "obsidian": {
   "hd": 2
  },

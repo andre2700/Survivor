@@ -372,3 +372,6 @@
 {"at":"2026-11-28T07:46:35.225Z","model":"gemini-3.1-flash-image","out":"art/source/ruin_wall_block.png","tokens":1845}
 {"at":"2026-11-28T07:46:35.328Z","model":"gemini-3.1-flash-image","out":"art/source/ruin_wall_block2.png","tokens":1900}
 {"at":"2026-11-28T07:46:42.493Z","model":"gemini-3.1-flash-image","out":"art/source/hedge_block.png","tokens":1782}
+{"at":"2026-11-28T07:54:58.436Z","model":"gemini-3-pro-image","out":"art/source/observer.png","tokens":1940}
+{"at":"2026-11-28T07:55:19.165Z","model":"gemini-3-pro-image","out":"art/source/observer_sheet.png","tokens":2112}
+{"at":"2026-11-28T07:55:20.390Z","model":"gemini-3-pro-image","out":"art/source/observer_action.png","tokens":2127}

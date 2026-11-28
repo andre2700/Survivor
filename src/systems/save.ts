@@ -53,6 +53,8 @@ export interface SaveData {
   tips: string[];
   /** eventos já encontrados em cada fase (o mapa mostra "?" nos que faltam) */
   seen: Partial<Record<StageId, RunEventId[]>>;
+  /** encontros com o Observador: vistos, perseguições e fugas */
+  observer?: { seen: number; chased: number; escaped: number };
   /** já viu o final do jogo (vencer a Cidadela no Normal) */
   endingSeen?: boolean;
 }

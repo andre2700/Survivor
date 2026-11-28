@@ -27,8 +27,8 @@ import {
 import { Enemy, Pickup, Pool, Projectile, type PickupKind } from '../entities';
 import { loadSave, writeSave, type SaveData } from '../systems/save';
 import { STAGES, finalBoss, getStage, stageScaling, type RunEventId, type StageDef, type StageId } from '../data/stages';
-import { duckMusic, jingle, playMusic, setBattleMusic } from '../systems/music';
-import { sfx } from '../systems/sfx';
+import { duckMusic, hushMusic, jingle, playMusic, setBattleMusic } from '../systems/music';
+import { drone, sfx } from '../systems/sfx';
 import {
   applyOption, loadoutModifiers, optionKey, rollOptions, type Loadout, type UpgradeOption,
 } from '../systems/upgrades';
@@ -39,6 +39,7 @@ import { RunEvents } from '../systems/runEvents';
 import { MapHazards, trapTexture } from '../systems/mapHazards';
 import { TRAPS, Traps, type TrapKind } from '../systems/traps';
 import { Walls } from '../systems/walls';
+import { OBSERVER, Observer } from '../systems/observer';
 import { DeathFx } from '../systems/deathFx';
 import { ItemEffects } from '../systems/itemEffects';
 import { activeEffects, addItems, bestEquippedRarity, equipmentModifiers, nextUid } from '../systems/inventory';
@@ -222,6 +223,8 @@ export class GameScene extends Phaser.Scene {
   trapSys!: Traps;
   /** muros, corredores e salas (só nas fases com barreiras) */
   walls!: Walls;
+  /** o Observador (encontro raro) */
+  observer!: Observer;
   private deathFx!: DeathFx;
   /** eventos aleatórios, aliado e itens do mapa */
   runEvents!: RunEvents;
@@ -494,6 +497,10 @@ export class GameScene extends Phaser.Scene {
     this.mapHazards = new MapHazards(this);
     this.trapSys = new Traps(this, this.stage.id);
     this.walls = new Walls(this, this.stage.walls);
+    this.observer = new Observer(this);
+    // música e zumbido de um encontro da partida anterior
+    hushMusic(1, 0.1);
+    drone(false);
     this.deathFx = new DeathFx(this);
     trapTexture(this);
     this.runEvents = new RunEvents(this);
@@ -637,6 +644,7 @@ export class GameScene extends Phaser.Scene {
     this.updatePlayer();
     this.walls.pushOut(this.player, 6);
     this.walls.update();
+    this.observer.update(dt);
     this.updateFrenzy();
     this.trapSys.update(dt);
     this.updateEnemies(dt);
@@ -1013,6 +1021,18 @@ export class GameScene extends Phaser.Scene {
       if (e.tag === 'golden') {
         vx = -vx;
         vy = -vy;
+      }
+      // o Observador na tela: quem está perto desiste do herói e foge dele
+      const obs = this.observer.presence;
+      if (obs && !e.boss && slow > 0) {
+        const ox = e.x - obs.x;
+        const oy = e.y - obs.y;
+        const od = Math.hypot(ox, oy) || 1;
+        if (od < OBSERVER.fear) {
+          const sp = e.speed * slow * 1.25;
+          vx = (ox / od) * sp;
+          vy = (oy / od) * sp;
+        }
       }
       // muros no caminho: contorna pelo mapa de distâncias até o herói
       const walled = this.walls.on && !e.boss && !this.walls.passes(e);
@@ -1641,6 +1661,16 @@ export class GameScene extends Phaser.Scene {
     return kind;
   }
 
+  /** Item guardado para o baú do fim da partida (raridade de itens). */
+  addChestItem(rarity: number) {
+    this.chestItems.push(rarity);
+  }
+
+  /** Encontro com o Observador agora (DEV). */
+  devObserver(kind: 'watch' | 'chase') {
+    this.observer.start(kind);
+  }
+
   /** Baú perto do herói (madeira, prata, ouro ou mímico). */
   devChest(kind: ChestTier | 'mimic') {
     const x = this.player.x + (this.facing.x >= 0 ? 50 : -50);
@@ -1745,6 +1775,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     this.state = 'victory';
+    this.observer.end(true);
     this.payRunBonus();
     jingle('victory');
     this.joy.x = this.joy.y = 0;
@@ -1982,6 +2013,7 @@ export class GameScene extends Phaser.Scene {
     if (this.state === 'over') return;
     this.state = 'over';
     this.tutorial.onRunEnd();
+    this.observer.end(true);
     this.payRunBonus();
     const result = this.result(victory);
     // derrota (ou fim do infinito): vinheta triste; quem encerra depois da vitória já ouviu a fanfarra

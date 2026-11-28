@@ -238,3 +238,57 @@ export function sfx(name: SfxName) {
       break;
   }
 }
+
+/** Zumbido grave e baixo (perseguição do Observador): começa e some devagar. */
+let droneNodes: { gain: GainNode; stop: () => void } | null = null;
+export function drone(on: boolean) {
+  if (!ctx || !sfxBus) return;
+  const t = ctx.currentTime;
+  if (!on) {
+    if (!droneNodes) return;
+    const d = droneNodes;
+    droneNodes = null;
+    d.gain.gain.cancelScheduledValues(t);
+    d.gain.gain.setTargetAtTime(0.0001, t, 0.6);
+    setTimeout(d.stop, 3000);
+    return;
+  }
+  if (droneNodes || !enabled) return;
+  const gain = ctx.createGain();
+  gain.gain.value = 0.0001;
+  gain.gain.setTargetAtTime(0.05, t, 1.2);
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 220;
+  gain.connect(sfxBus);
+  filter.connect(gain);
+  // duas notas graves um pouco desafinadas: o som "bate" e incomoda
+  const oscs = [49, 51.3, 98.6].map((f, i) => {
+    const o = ctx!.createOscillator();
+    o.type = i === 2 ? 'triangle' : 'sawtooth';
+    o.frequency.value = f;
+    o.connect(filter);
+    o.start(t);
+    return o;
+  });
+  // respiração lenta no volume
+  const lfo = ctx.createOscillator();
+  const depth = ctx.createGain();
+  lfo.frequency.value = 0.35;
+  depth.gain.value = 60;
+  lfo.connect(depth).connect(filter.frequency);
+  lfo.start(t);
+  droneNodes = {
+    gain,
+    stop: () => {
+      for (const o of [...oscs, lfo]) {
+        try {
+          o.stop();
+        } catch {
+          // já parou
+        }
+      }
+      gain.disconnect();
+    },
+  };
+}

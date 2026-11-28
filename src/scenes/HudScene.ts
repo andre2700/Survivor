@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { tutorialBubble } from './OverlayScenes';
 import { VIEW, pointerPos, setupCamera } from '../ui/view';
+import { tr } from '../i18n';
 import { formatNumber } from '../core/format';
 import { runDuration } from '../systems/dev';
 import { WEAPONS } from '../data/weapons';
@@ -103,11 +104,40 @@ export class HudScene extends Phaser.Scene {
     this.game$.events.on('announce', onAnnounce);
     const onTutorial = (st: { text: string; hand?: boolean } | null) => this.showTutorial(st);
     this.game$.events.on('tutorial', onTutorial);
+    const onScare = (str: string) => this.scare(str);
+    this.game$.events.on('scare', onScare);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game$.events.off('scare', onScare);
       this.game$.events.off('announce', onAnnounce);
       this.game$.events.off('tutorial', onTutorial);
     });
     this.tutorialTip = null;
+  }
+
+  /** Palavra grande no meio da tela (CORRA): letras tremendo, vermelho escuro, sem som; some devagar. */
+  private scare(str: string) {
+    const cx = VIEW.screenWidth / 2;
+    const cy = VIEW.height * 0.38;
+    // traduz a palavra inteira antes de separar as letras
+    const letters = [...tr(str)];
+    const size = 46;
+    const objs = letters.map((ch, i) => {
+      const t = text(this, cx + (i - (letters.length - 1) / 2) * size * 0.72, cy, ch, size, '#b0141c', { bold: true, stroke: '#0a0306', strokeThickness: 6 });
+      t.setAlpha(0);
+      return t;
+    });
+    this.tweens.add({ targets: objs, alpha: 1, duration: 500, delay: this.tweens.stagger(90, {}) });
+    const shake = this.time.addEvent({
+      delay: 50, loop: true, callback: () => objs.forEach((o, i) => {
+        o.setPosition(cx + (i - (letters.length - 1) / 2) * size * 0.72 + Phaser.Math.Between(-2, 2), cy + Phaser.Math.Between(-2, 2));
+      }),
+    });
+    this.time.delayedCall(3200, () => this.tweens.add({
+      targets: objs, alpha: 0, duration: 1200, onComplete: () => {
+        shake.remove();
+        objs.forEach((o) => o.destroy());
+      },
+    }));
   }
 
   private onDown(pointer: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) {

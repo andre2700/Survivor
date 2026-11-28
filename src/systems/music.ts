@@ -45,6 +45,16 @@ class Player {
   private battle = false;
   private enabled = true;
   private duck = 1;
+  /** silêncio do Observador (0 = música calada, 1 = normal), multiplica o volume */
+  private hush = 1;
+
+  /** Cala a música aos poucos (k = 0) ou a traz de volta (k = 1) em `seconds`. */
+  setHush(k: number, seconds: number) {
+    this.hush = k;
+    const out = audioOut();
+    if (!out || !this.bus) return;
+    this.bus.gain.setTargetAtTime(MUSIC_VOL * this.duck * k, out.ctx.currentTime, Math.max(0.02, seconds / 3));
+  }
 
   setEnabled(on: boolean) {
     this.enabled = on;
@@ -84,7 +94,7 @@ class Player {
     const out = audioOut();
     if (!out || !this.bus || !this.filter) return;
     const t = out.ctx.currentTime;
-    this.bus.gain.setTargetAtTime(MUSIC_VOL * k, t, 0.2);
+    this.bus.gain.setTargetAtTime(MUSIC_VOL * k * this.hush, t, 0.2);
     this.filter.frequency.setTargetAtTime(k < 1 ? MUFFLED_HZ : 20000, t, 0.2);
   }
 
@@ -108,7 +118,7 @@ class Player {
     this.filter.type = 'lowpass';
     this.filter.frequency.value = this.duck < 1 ? MUFFLED_HZ : 20000;
     this.bus = ctx.createGain();
-    this.bus.gain.value = MUSIC_VOL * this.duck;
+    this.bus.gain.value = MUSIC_VOL * this.duck * this.hush;
     this.bus.connect(this.filter).connect(master);
     for (let i = 0; i < 2; i++) {
       const el = new Audio();
@@ -202,6 +212,11 @@ export function setBattleMusic(on: boolean) {
 /** Música abaixada e abafada (pausa e telas por cima). */
 export function duckMusic(on: boolean) {
   player.setDuck(on ? 0.35 : 1);
+}
+
+/** Música sumindo até o silêncio (0) ou voltando (1), em `seconds`. */
+export function hushMusic(k: number, seconds: number) {
+  player.setHush(k, seconds);
 }
 
 export function setMusicEnabled(on: boolean) {
