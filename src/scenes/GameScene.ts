@@ -38,6 +38,7 @@ import { EnemySkills, WEB } from '../systems/enemySkills';
 import { RunEvents } from '../systems/runEvents';
 import { MapHazards, trapTexture } from '../systems/mapHazards';
 import { TRAPS, Traps, type TrapKind } from '../systems/traps';
+import { Walls } from '../systems/walls';
 import { DeathFx } from '../systems/deathFx';
 import { ItemEffects } from '../systems/itemEffects';
 import { activeEffects, addItems, bestEquippedRarity, equipmentModifiers, nextUid } from '../systems/inventory';
@@ -219,6 +220,8 @@ export class GameScene extends Phaser.Scene {
   mapHazards!: MapHazards;
   /** armadilhas escondidas (espinhos, chão que cede, anel de fogo, placas, emboscada...) */
   trapSys!: Traps;
+  /** muros, corredores e salas (só nas fases com barreiras) */
+  walls!: Walls;
   private deathFx!: DeathFx;
   /** eventos aleatórios, aliado e itens do mapa */
   runEvents!: RunEvents;
@@ -490,6 +493,7 @@ export class GameScene extends Phaser.Scene {
     this.bossAI = new BossAI(this);
     this.mapHazards = new MapHazards(this);
     this.trapSys = new Traps(this, this.stage.id);
+    this.walls = new Walls(this, this.stage.walls);
     this.deathFx = new DeathFx(this);
     trapTexture(this);
     this.runEvents = new RunEvents(this);
@@ -631,6 +635,8 @@ export class GameScene extends Phaser.Scene {
     this.frame++;
 
     this.updatePlayer();
+    this.walls.pushOut(this.player, 6);
+    this.walls.update();
     this.updateFrenzy();
     this.trapSys.update(dt);
     this.updateEnemies(dt);
@@ -1008,6 +1014,16 @@ export class GameScene extends Phaser.Scene {
         vx = -vx;
         vy = -vy;
       }
+      // muros no caminho: contorna pelo mapa de distâncias até o herói
+      const walled = this.walls.on && !e.boss && !this.walls.passes(e);
+      if (walled && !foe && e.tag !== 'golden' && (vx || vy)) {
+        const s = this.walls.steer(e, px, py);
+        if (s) {
+          const v = Math.hypot(vx, vy);
+          vx = s.x * v;
+          vy = s.y * v;
+        }
+      }
       if (e.def.kind === 'bat' || e.def.kind === 'vulture' || e.def.kind === 'wisp' || e.def.kind === 'lost_soul' || e.def.kind === 'winged_imp' || e.def.kind === 'floating_eye') {
         const wob = Math.sin(t * 6 + e.phase) * 25;
         vx += (-dy / d) * wob;
@@ -1015,6 +1031,7 @@ export class GameScene extends Phaser.Scene {
       }
       e.x += (vx + e.kbX) * dt;
       e.y += (vy + e.kbY) * dt;
+      if (walled) this.walls.pushOut(e, e.radius * e.baseScale * 0.8);
       e.kbX *= decay;
       e.kbY *= decay;
       e.flipX = foe ? foe.x < e.x : dx < 0;
@@ -2020,6 +2037,8 @@ export class GameScene extends Phaser.Scene {
   /** Decoração gerada por blocos (determinística) ao redor do jogador. */
   private updateDecor() {
     const CHUNK = 192;
+    // muros primeiro: a decoração não nasce dentro deles
+    this.walls.ensure(this.player.x, this.player.y);
     const cx = Math.floor(this.player.x / CHUNK);
     const cy = Math.floor(this.player.y / CHUNK);
     const needed = new Set<string>();
@@ -2041,7 +2060,7 @@ export class GameScene extends Phaser.Scene {
           const tex = this.pickDecor(r);
           const px = x * CHUNK + rnd() * CHUNK;
           const py = y * CHUNK + rnd() * CHUNK;
-          if (Math.hypot(px, py) < 60) continue;
+          if (Math.hypot(px, py) < 60 || this.walls.blocked(px, py, 16)) continue;
           const img = this.add.image(Math.round(px), Math.round(py), 'atlas', frameName(tex)).setOrigin(0.5, 1).setTint(this.stage.tint.decor);
           const tall = (this.stage.tall ?? ['tree', 'tree2']).includes(tex);
           img.setDepth(tall || UPRIGHT.has(tex) ? py - 6 : LAYER.groundDecor);
@@ -2056,7 +2075,7 @@ export class GameScene extends Phaser.Scene {
           const tx = x * CHUNK + 40 + rnd() * (CHUNK - 80);
           const ty = y * CHUNK + 40 + rnd() * (CHUNK - 80);
           const kind = this.trapSys.pick(rnd());
-          if (Math.hypot(tx, ty) > 220) {
+          if (Math.hypot(tx, ty) > 220 && !this.walls.blocked(tx, ty, 40)) {
             if (kind === 'rune') {
               const trap = this.add.image(Math.round(tx), Math.round(ty), 'trap').setScale(0.45).setAlpha(0.5).setDepth(LAYER.groundDecor);
               trap.setData('trap', true).setData('trapKey', trapKey);
@@ -2080,7 +2099,7 @@ export class GameScene extends Phaser.Scene {
           const sx = x * CHUNK + 30 + rnd() * (CHUNK - 60);
           const sy = y * CHUNK + 30 + rnd() * (CHUNK - 60);
           const id = sleepers[Math.floor(rnd() * sleepers.length)];
-          if (Math.hypot(sx - this.player.x, sy - this.player.y) > 260) {
+          if (Math.hypot(sx - this.player.x, sy - this.player.y) > 260 && !this.walls.blocked(sx, sy, 20)) {
             const e = this.spawnSleeper(id, Math.round(sx), Math.round(sy));
             if (e) this.sleepers.set(sleepKey, e);
           }
@@ -2089,7 +2108,7 @@ export class GameScene extends Phaser.Scene {
         if (rnd() < 0.35) {
           const dx = x * CHUNK + rnd() * CHUNK;
           const dy = y * CHUNK + rnd() * CHUNK;
-          if (Math.hypot(dx, dy) > 80) {
+          if (Math.hypot(dx, dy) > 80 && !this.walls.blocked(dx, dy, 30)) {
             const kinds = this.stage.patches ?? ['dirt', 'dirt2'];
             const kind = kinds[Math.floor(rnd() * kinds.length)];
             const patch = this.add.image(Math.round(dx), Math.round(dy), 'atlas', frameName(kind)).setTint(this.stage.tint.decor);

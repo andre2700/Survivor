@@ -444,6 +444,9 @@
  "heart": {
   "hd": 4
  },
+ "hedge_block": {
+  "hd": 2
+ },
  "hell_spire": {
   "hd": 2
  },
@@ -1191,10 +1194,19 @@
  "rock": {
   "hd": 2
  },
+ "rock_wall_block": {
+  "hd": 2
+ },
  "rubble": {
   "hd": 2
  },
  "ruin_brazier": {
+  "hd": 2
+ },
+ "ruin_wall_block": {
+  "hd": 2
+ },
+ "ruin_wall_block2": {
   "hd": 2
  },
  "ruined_wall": {

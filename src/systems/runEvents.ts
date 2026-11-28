@@ -36,9 +36,13 @@ interface Chest {
   /** um mímico disfarçado: respira em vez de flutuar (quem repara, desconfia) */
   mimic: boolean;
   glow?: Phaser.GameObjects.Image;
+  /** baú escondido (sala do mapa): sem seta na borda da tela */
+  hidden?: boolean;
 }
 
 export interface ChestOptions {
+  /** sem seta na borda da tela (baú que se acha explorando) */
+  hidden?: boolean;
   /** baú fixo; sem isso sorteia (a Sorte puxa para os melhores) a partir de `min` */
   tier?: ChestTier;
   min?: ChestTier;
@@ -312,7 +316,7 @@ export class RunEvents {
         .setScale(0.32 + tier * 0.06, 0.13 + tier * 0.02).setDepth(LAYER.groundFx).setAlpha(0.8);
       sc.tweens.add({ targets: glow, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
     }
-    this.chests.push({ img, tier, mimic: !!opts.mimic, glow });
+    this.chests.push({ img, tier, mimic: !!opts.mimic, glow, hidden: opts.hidden });
   }
 
   private updateChests() {
@@ -1106,7 +1110,7 @@ export class RunEvents {
 
   /** Para onde as setas da HUD apontam. */
   pois(): Poi[] {
-    const list: Poi[] = this.chests.map((c) => ({ x: c.img.x, y: c.img.y, color: CHEST_TIERS[c.tier].color }));
+    const list: Poi[] = this.chests.filter((c) => !c.hidden).map((c) => ({ x: c.img.x, y: c.img.y, color: CHEST_TIERS[c.tier].color }));
     if (this.captive) list.push({ x: this.captive.img.x, y: this.captive.img.y, color: 0x8cf08a });
     if (this.golden?.active) list.push({ x: this.golden.x, y: this.golden.y, color: 0xffd84a });
     this.surprises = this.surprises.filter((e) => e.active && e.tag === 'surprise');

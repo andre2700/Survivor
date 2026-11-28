@@ -368,3 +368,7 @@
 {"at":"2026-11-28T07:15:45.957Z","model":"gemini-3.1-flash-image","out":"art/source/chest_gold.png","tokens":1765}
 {"at":"2026-11-28T07:15:53.125Z","model":"gemini-3.1-flash-image","out":"art/source/chest_silver_open.png","tokens":1762}
 {"at":"2026-11-28T07:15:53.566Z","model":"gemini-3.1-flash-image","out":"art/source/chest_gold_open.png","tokens":1804}
+{"at":"2026-11-28T07:46:34.586Z","model":"gemini-3.1-flash-image","out":"art/source/rock_wall_block.png","tokens":1731}
+{"at":"2026-11-28T07:46:35.225Z","model":"gemini-3.1-flash-image","out":"art/source/ruin_wall_block.png","tokens":1845}
+{"at":"2026-11-28T07:46:35.328Z","model":"gemini-3.1-flash-image","out":"art/source/ruin_wall_block2.png","tokens":1900}
+{"at":"2026-11-28T07:46:42.493Z","model":"gemini-3.1-flash-image","out":"art/source/hedge_block.png","tokens":1782}

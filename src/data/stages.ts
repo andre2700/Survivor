@@ -58,6 +58,8 @@ export interface StageDef {
    * clara) ou gelo (placas de gelo onde o herói escorrega)
    */
   hazard?: 'fog' | 'dark' | 'ice' | 'lava' | 'curse' | 'hell';
+  /** barreiras do terreno: muros, corredores e salas (ver systems/walls.ts) */
+  walls?: 'ruins' | 'grove';
   /** decoração que entra em erupção quando o herói chega perto (respiros do vulcão) */
   vents?: string[];
   /** criaturas paradas no mapa que acordam quando o herói chega perto (gárgulas de pedra, mímicos) */
@@ -249,7 +251,7 @@ export const STAGES: StageDef[] = [
   {
     id: 'outono', name: 'Bosque Outonal', subtitle: 'As folhas caem, os slimes cospem', mood: 'leve', elements: 'fogo e terra', playable: true,
     tint: { ground: 0xffa860, decor: 0xff9a50, sky: '#6a4a2a' }, decor: { ...FOREST_DECOR, flowers: 6, mushroom: 16, stump: 8 }, color: 0xf0a040,
-    swarm: 'bat_air', ring: ['goblin_earth', 'orc'], golden: 'goblin_earth',
+    swarm: 'bat_air', ring: ['goblin_earth', 'orc'], golden: 'goblin_earth', walls: 'grove',
     waves: AUTUMN_WAVES, bosses: ['magma_lord', 'goblin_warlord', 'orc_chief'], difficulty: 2.8,
     events: ['chest', 'captive', 'surpriseBoss', 'goldenGoblin', 'meteors', 'ambush'],
     objectives: [
@@ -336,7 +338,7 @@ export const STAGES: StageDef[] = [
   {
     id: 'ruinas', name: 'Ruínas Malditas', subtitle: 'Um reino caído e seus fantasmas', mood: 'épico', elements: 'mistos', playable: true,
     tint: { ground: 0xffffff, decor: 0xffffff, sky: '#241a30' }, color: 0x8a6ab0,
-    ground: 'ground_ruins', hazard: 'curse', swarm: 'lost_soul', ring: ['zombie', 'phantom_knight'], golden: 'zombie', sleepers: ['gargoyle', 'mimic'],
+    ground: 'ground_ruins', hazard: 'curse', walls: 'ruins', swarm: 'lost_soul', ring: ['zombie', 'phantom_knight'], golden: 'zombie', sleepers: ['gargoyle', 'mimic'],
     decor: { broken_pillar: 6, ruined_wall: 5, rubble: 16, ruin_brazier: 4, gravestone: 6 },
     tall: ['broken_pillar', 'ruined_wall'], patches: ['curse_circle'],
     tribes: [{ name: 'Mortos-Vivos', pool: ['zombie', 'zombie', 'necromancer'] }, { name: 'Fantasmas', pool: ['phantom_knight', 'lost_soul', 'lost_soul'] }],

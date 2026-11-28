@@ -603,6 +603,11 @@ export const ART = {
   },
   // objetos dos eventos (no lugar dos provisórios desenhados por código)
   chest: { h: 22, shadow: true, prompt: `a single closed wooden treasure chest with gold trim and a golden lock, front view, like a top-down RPG map object` },
+  // blocos de parede (barreiras do terreno): postos lado a lado formam muros, corredores e salas
+  ruin_wall_block: { w: 30, shadow: true, ref: 'ruined_wall', prompt: 'a single chunky block-shaped SECTION of an old crumbling grey stone brick wall, about as wide as it is tall, flat straight left and right sides (made to be placed side by side in a row), a little green moss on top, front view, like a top-down RPG map wall piece' },
+  ruin_wall_block2: { w: 30, shadow: true, ref: 'ruined_wall', prompt: 'a single chunky block-shaped SECTION of an old crumbling grey stone brick wall, about as wide as it is tall, a few cracked and missing bricks, ivy hanging on one side, flat straight left and right sides (made to be placed side by side in a row), front view, like a top-down RPG map wall piece' },
+  rock_wall_block: { w: 32, shadow: true, ref: 'rock', prompt: 'a tight cluster of large grey-brown boulders stacked together forming a short rocky ridge section, about as wide as it is tall, a few orange autumn leaves on top, front view, like a top-down RPG map cliff piece' },
+  hedge_block: { w: 32, shadow: true, ref: 'bush', prompt: 'a dense tall square-ish hedge bush section with ORANGE and RED autumn leaves, about as wide as it is tall, flat left and right sides (made to be placed side by side in a row), front view, like a top-down RPG map hedge piece' },
   // baús da partida: madeira (1 prêmio), prata (3) e ouro (5), fechados e abertos (a luz que sai é desenhada pelo jogo)
   chest_silver: { h: 22, shadow: true, edit: 'chest', prompt: 'turn it into a SILVER treasure chest: dark blue-grey wood with polished shiny silver metal bands, silver corners and a silver lock with a small blue gem' },
   chest_gold: { h: 23, shadow: true, edit: 'chest', prompt: 'turn it into a luxurious GOLDEN treasure chest: the whole chest made of shiny gold with ornate gold trim and engravings, and a big red ruby on the lock' },
