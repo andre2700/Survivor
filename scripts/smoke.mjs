@@ -116,6 +116,8 @@ await shot('08-boss');
 for (let i = 0; i < 10 && !(await run(() => window.__game.scene.isActive('Victory'))); i++) {
   await run(() => {
     const g = window.__game.scene.getScene('Game');
+    // baú do chefe aberto ao lado do herói: a abertura espera o CONTINUAR
+    if (g.state === 'chest') g.closeChest();
     if (g.boss && g.state === 'playing') g.hitEnemy(g.boss, 1e15);
   });
   if (i === 3) await shot('08b-boss-phase2');
