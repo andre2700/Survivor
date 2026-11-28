@@ -152,6 +152,7 @@ export class DevScene extends Phaser.Scene {
         ['Baú de prata', () => game.devChest(1)],
         ['Baú de ouro', () => game.devChest(2)],
         ['Baú mímico', () => game.devChest('mimic')],
+        ['Próxima armadilha', () => game.devTrap()],
       ];
       const bw = (rw - 44) / 2;
       actions.forEach(([label, fn], i) => {

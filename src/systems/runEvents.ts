@@ -279,6 +279,14 @@ export class RunEvents {
     const { x, y } = this.away(260, 340);
     this.placeChest(x, y, { mimic: Math.random() < MIMIC.chance && this.scene.elapsed > MIMIC.after });
     this.guard(x, y, 7, 46);
+    // metade dos baús guardados tem uma armadilha escondida no caminho
+    if (Math.random() < 0.5) {
+      const p = this.scene.player;
+      const d = Math.hypot(x - p.x, y - p.y) || 1;
+      let kind = this.scene.trapSys.pick(Math.random());
+      if (kind === 'rune') kind = 'spikes';
+      this.scene.trapSys.add(`ev:${this.scene.elapsed}`, kind, x - ((x - p.x) / d) * 60, y - ((y - p.y) / d) * 60);
+    }
     if (this.clock > 300) {
       const pool = this.pool();
       this.scene.spawnEnemy(ENEMIES[pool[pool.length - 1]], x + 30, y, true);

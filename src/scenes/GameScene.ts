@@ -36,7 +36,8 @@ import { WeaponSystem } from '../systems/weapons';
 import { BossAI } from '../systems/bossAI';
 import { EnemySkills, WEB } from '../systems/enemySkills';
 import { RunEvents } from '../systems/runEvents';
-import { MapHazards, TRAP, trapTexture } from '../systems/mapHazards';
+import { MapHazards, trapTexture } from '../systems/mapHazards';
+import { TRAPS, Traps, type TrapKind } from '../systems/traps';
 import { DeathFx } from '../systems/deathFx';
 import { ItemEffects } from '../systems/itemEffects';
 import { activeEffects, addItems, bestEquippedRarity, equipmentModifiers, nextUid } from '../systems/inventory';
@@ -216,6 +217,8 @@ export class GameScene extends Phaser.Scene {
   private petReward?: RunResult['pet'];
   /** árvores bravas e armadilhas */
   mapHazards!: MapHazards;
+  /** armadilhas escondidas (espinhos, chão que cede, anel de fogo, placas, emboscada...) */
+  trapSys!: Traps;
   private deathFx!: DeathFx;
   /** eventos aleatórios, aliado e itens do mapa */
   runEvents!: RunEvents;
@@ -486,6 +489,7 @@ export class GameScene extends Phaser.Scene {
     this.enemySkills = new EnemySkills(this);
     this.bossAI = new BossAI(this);
     this.mapHazards = new MapHazards(this);
+    this.trapSys = new Traps(this, this.stage.id);
     this.deathFx = new DeathFx(this);
     trapTexture(this);
     this.runEvents = new RunEvents(this);
@@ -628,6 +632,7 @@ export class GameScene extends Phaser.Scene {
 
     this.updatePlayer();
     this.updateFrenzy();
+    this.trapSys.update(dt);
     this.updateEnemies(dt);
     this.weapons.update(dt);
     this.enemySkills.update(dt);
@@ -1609,6 +1614,16 @@ export class GameScene extends Phaser.Scene {
     this.runEvents.start(list[this.devEventIndex++ % list.length]);
   }
 
+  private devTrapIndex = 0;
+
+  /** Arma a próxima armadilha (todos os tipos, em ordem) na frente do herói; devolve o nome do tipo. */
+  devTrap(): TrapKind {
+    const kinds: TrapKind[] = ['spikes', 'pit', 'roots', 'ice', 'crust', 'sink', 'ring', 'plates', 'ambush'];
+    const kind = kinds[this.devTrapIndex++ % kinds.length];
+    this.trapSys.devPlace(kind);
+    return kind;
+  }
+
   /** Baú perto do herói (madeira, prata, ouro ou mímico). */
   devChest(kind: ChestTier | 'mimic') {
     const x = this.player.x + (this.facing.x >= 0 ? 50 : -50);
@@ -2035,15 +2050,20 @@ export class GameScene extends Phaser.Scene {
           if (this.stage.vents?.includes(tex)) img.setData('vent', true);
           imgs.push(img);
         }
-        // armadilha: placa de pedra com runa (uma por trecho, às vezes)
+        // armadilha escondida da fase (uma por trecho, às vezes); a runa misteriosa é a placa antiga, mais apagada
         const trapKey = `${key}:trap`;
-        if (rnd() < TRAP.chance && !this.mapHazards.isUsed(trapKey)) {
-          const tx = x * CHUNK + 30 + rnd() * (CHUNK - 60);
-          const ty = y * CHUNK + 30 + rnd() * (CHUNK - 60);
-          if (Math.hypot(tx, ty) > 160) {
-            const trap = this.add.image(Math.round(tx), Math.round(ty), 'trap').setScale(0.6).setDepth(LAYER.groundDecor);
-            trap.setData('trap', true).setData('trapKey', trapKey);
-            imgs.push(trap);
+        if (rnd() < TRAPS.chance && !this.mapHazards.isUsed(trapKey)) {
+          const tx = x * CHUNK + 40 + rnd() * (CHUNK - 80);
+          const ty = y * CHUNK + 40 + rnd() * (CHUNK - 80);
+          const kind = this.trapSys.pick(rnd());
+          if (Math.hypot(tx, ty) > 220) {
+            if (kind === 'rune') {
+              const trap = this.add.image(Math.round(tx), Math.round(ty), 'trap').setScale(0.45).setAlpha(0.5).setDepth(LAYER.groundDecor);
+              trap.setData('trap', true).setData('trapKey', trapKey);
+              imgs.push(trap);
+            } else if (!this.trapSys.has(trapKey)) {
+              this.trapSys.add(trapKey, kind, Math.round(tx), Math.round(ty), rnd);
+            }
           }
         }
         // estátuas de gárgula e mímicos parados no mapa (cada um aparece uma vez só)
@@ -2093,6 +2113,7 @@ export class GameScene extends Phaser.Scene {
       if (needed.has(key)) continue;
       imgs.forEach((i) => i.destroy());
       this.decor.delete(key);
+      this.trapSys.drop(`${key}:`);
       // a criatura parada some com o trecho (volta se ainda estiver dormindo; acordada, já foi)
       const sl = this.sleepers.get(`${key}:sleeper`);
       if (sl) {
