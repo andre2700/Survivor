@@ -78,6 +78,9 @@
    "death"
   ]
  },
+ "chasm": {
+  "hd": 2
+ },
  "chest": {
   "hd": 2
  },
@@ -101,6 +104,9 @@
  },
  "coin": {
   "hd": 4
+ },
+ "creek": {
+  "hd": 2
  },
  "croc": {
   "hd": 3,
@@ -216,6 +222,9 @@
    "hurt",
    "death"
   ]
+ },
+ "fallen_log_long": {
+  "hd": 2
  },
  "fire_imp": {
   "hd": 3,
@@ -444,9 +453,6 @@
  "heart": {
   "hd": 4
  },
- "hedge_block": {
-  "hd": 2
- },
  "hell_spire": {
   "hd": 2
  },
@@ -617,6 +623,9 @@
  },
  "icon_water": {
   "hd": 4
+ },
+ "iron_fence": {
+  "hd": 2
  },
  "item_amulet": {
   "hd": 4
@@ -1206,7 +1215,7 @@
  "rock": {
   "hd": 2
  },
- "rock_wall_block": {
+ "rock_ridge": {
   "hd": 2
  },
  "rubble": {
@@ -1215,10 +1224,10 @@
  "ruin_brazier": {
   "hd": 2
  },
- "ruin_wall_block": {
+ "ruin_wall_long": {
   "hd": 2
  },
- "ruin_wall_block2": {
+ "ruin_wall_vert": {
   "hd": 2
  },
  "ruined_wall": {

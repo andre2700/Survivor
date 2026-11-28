@@ -9,7 +9,7 @@ import { canForge, equip, equipmentModifiers, equippedSlot, findItem, forge, sal
 import { getPref, nextPref } from '../ui/prefs';
 import { loadSave, writeSave } from '../systems/save';
 import { sfx } from '../systems/sfx';
-import { FONT, button, goldTitle, panel, px, text } from '../ui/theme';
+import { FONT, button, goldTitle, panel, px, text, onTap } from '../ui/theme';
 import { itemCard, rarityHex } from '../ui/items';
 import { VIEW, WIDE_COL, col, isWide, pointerPos, setupCamera } from '../ui/view';
 import { goldPill, menuBackground } from './MenuScenes';
@@ -70,7 +70,6 @@ export class EquipScene extends Phaser.Scene {
   private scrollY = 0;
   /** "Desmanchar comuns" pede um segundo toque */
   private confirmJunk = false;
-  private dragged = false;
   private detail: Phaser.GameObjects.Container | null = null;
 
   constructor() {
@@ -103,8 +102,7 @@ export class EquipScene extends Phaser.Scene {
       const y = top + gap * (i % 5) + slotSize / 2;
       const it = save.equipped[s] !== undefined ? findItem(save, save.equipped[s]!) ?? null : null;
       const card = itemCard(this, x, y, it, slotSize, SLOT_ICON[s]);
-      card.setInteractive({ useHandCursor: true }).on('pointerup', () => {
-        if (this.dragged) return;
+      onTap(card.setInteractive({ useHandCursor: true }), () => {
         if (it) this.openDetail(it);
       });
     });
@@ -136,8 +134,9 @@ export class EquipScene extends Phaser.Scene {
     const junk = save.items.filter((it) => it.rarity <= 1 && !it.effect && !equippedSlot(save, it.uid) && it.forge === 0);
     if (junk.length) {
       const dust = junk.reduce((n, it) => n + salvageValue(it), 0);
-      text(this, bagLeft + 2, bagTop - 14, this.confirmJunk ? `Toque de novo: desmanchar ${junk.length} → +${dust} pó` : `Desmanchar ${junk.length} comuns/incomuns`, 9, this.confirmJunk ? '#ff9a7a' : '#8fd8ff', { bold: true })
-        .setOrigin(0, 0.5).setInteractive({ useHandCursor: true }).on('pointerup', () => {
+      const junkLabel = text(this, bagLeft + 2, bagTop - 14, this.confirmJunk ? `Toque de novo: desmanchar ${junk.length} → +${dust} pó` : `Desmanchar ${junk.length} comuns/incomuns`, 9, this.confirmJunk ? '#ff9a7a' : '#8fd8ff', { bold: true })
+        .setOrigin(0, 0.5).setInteractive({ useHandCursor: true });
+      onTap(junkLabel, () => {
           if (!this.confirmJunk) {
             this.confirmJunk = true;
             return this.scene.restart();
@@ -157,10 +156,7 @@ export class EquipScene extends Phaser.Scene {
       const y = Math.floor(i / cols) * cell + cell / 2;
       const card = itemCard(this, x, y, it, cell - 8);
       if (equippedSlot(save, it.uid)) card.add(this.add.text(0, cell / 2 - 10, 'EQUIPADO', { fontFamily: FONT, fontSize: px(7), fontStyle: 'bold', color: '#8cf08a', stroke: '#14101e', strokeThickness: 2 }).setOrigin(0.5, 1));
-      card.setInteractive({ useHandCursor: true }).on('pointerup', () => {
-        if (this.dragged) return;
-        this.openDetail(it);
-      });
+      onTap(card.setInteractive({ useHandCursor: true }), () => this.openDetail(it));
       list.add(card);
     });
     if (!items.length) text(this, bagX, bagTop + 40, 'Sua mochila está vazia.\nCada partida termina com um baú de itens:\nsobreviva, vença chefes e vença a fase.', 12, '#c8cce0').setAlign('center');
@@ -175,12 +171,10 @@ export class EquipScene extends Phaser.Scene {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       startY = pointerPos(this, p).y;
       start = this.scrollY;
-      this.dragged = false;
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (!p.isDown || this.detail) return;
       const dy = pointerPos(this, p).y - startY;
-      if (Math.abs(dy) > 6) this.dragged = true;
       this.scrollY = Phaser.Math.Clamp(start + dy, minY, 0);
       list.y = bagTop + this.scrollY;
     });
@@ -204,7 +198,7 @@ export class EquipScene extends Phaser.Scene {
     const c = this.add.container(0, 0).setDepth(100);
     this.detail = c;
     const shade = this.add.rectangle(width / 2, height / 2, VIEW.screenWidth, height, 0x07060c, 0.7).setInteractive();
-    shade.on('pointerup', () => this.closeDetail());
+    onTap(shade, () => this.closeDetail());
     c.add(shade);
     const pw = Math.min(width - 24, 360);
     const ph = 370;

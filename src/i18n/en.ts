@@ -234,7 +234,7 @@ export const EN: Record<string, string> = {
   'ERA UM MÍMICO!': 'IT WAS A MIMIC!', 'O MÍMICO GUARDAVA UM BAÚ DE VERDADE!': 'THE MIMIC WAS HIDING A REAL CHEST!',
   'Toque para ver tudo': 'Tap to see everything', 'ESPINHOS!': 'SPIKES!', 'O CHÃO CEDEU!': 'THE GROUND GAVE WAY!', 'RAÍZES!': 'ROOTS!', 'O GELO RACHOU!': 'THE ICE CRACKED!',
   'A CROSTA ROMPEU!': 'THE CRUST BROKE!', 'A AREIA ESTÁ AFUNDANDO!': 'THE SAND IS SINKING!', 'ANEL DE FOGO!': 'RING OF FIRE!', 'PLACAS DE PRESSÃO!': 'PRESSURE PLATES!',
-  'Próxima armadilha': 'Next trap', 'CORRA': 'RUN', 'VOCÊ ESCAPOU... ALGO FICOU NO BAÚ DA PARTIDA': 'YOU ESCAPED... SOMETHING WAS LEFT IN THE RUN CHEST',
+  'Próxima armadilha': 'Next trap', 'Configurações': 'Settings', 'Baús': 'Chests', 'Armadilhas e encontros': 'Traps and encounters', 'Armas (toque = +1 nível)': 'Weapons (tap = +1 level)', 'Progresso': 'Progress', 'CORRA': 'RUN', 'VOCÊ ESCAPOU... ALGO FICOU NO BAÚ DA PARTIDA': 'YOU ESCAPED... SOMETHING WAS LEFT IN THE RUN CHEST',
   'Observador': 'Observer', 'Perseguição (CORRA)': 'Chase (RUN)', 'Baú de madeira': 'Wooden chest', 'Baú de prata': 'Silver chest', 'Baú de ouro': 'Golden chest', 'Baú mímico': 'Mimic chest',
   'TESOURO!': 'TREASURE!', 'FÚRIA!': 'FURY!', 'AUUU!': 'AWOOO!', 'LEVANTOU!': 'IT ROSE AGAIN!', 'VIDA CHEIA!': 'FULL HEALTH!', 'Obrigado!': 'Thank you!', 'ÍMÃ!': 'MAGNET!',
   'UM BAÚ GUARDADO APARECEU!': 'A GUARDED CHEST APPEARED!', 'UM PRISIONEIRO PEDE AJUDA!': 'A PRISONER CALLS FOR HELP!', 'CHEFE SURPRESA!': 'SURPRISE BOSS!',

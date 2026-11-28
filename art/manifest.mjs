@@ -107,7 +107,8 @@ export const POSES = {
     walk_b: 'wings swept down low',
     attack: 'diving forward to bite: body tilted forward, fangs bared, wings swept back',
     hurt: 'knocked back in the air by a hit, wings crumpled, eyes squeezed shut',
-    death: 'defeated: falling, upside down with limp wings, eyes closed (X eyes)',
+    // deitado no chão (de ponta-cabeça no ar parecia errado como corpo caído na partida)
+    death: 'defeated: lying on its back on the ground, belly up, wings spread out flat and limp on the ground, eyes closed (X eyes)',
   },
   blob: {
     ...BIPED,
@@ -250,7 +251,7 @@ export const ART = {
     f3: 'the same wave, foam spraying forward with more droplets', f4: 'the same wave, foam churning, crest slightly lower' }, prompt: `${FX}a big cartoon ocean wave crest seen from the side, curling over to the RIGHT, white foam on top and splash droplets` },
   fx_spike: { h: 28, frames: 2, ground: true, role: 'vfx', effect: 'this same rock spike (same style as the reference)', poses: {
     f1: 'the rock spike just bursting out of the ground: short, with dust and flying debris', f2: 'the rock spike fully emerged, tall and sharp, a few debris chunks falling' }, prompt: `${FX}a sharp brown rock spike erupting from the ground with small flying debris chunks` },
-  fx_tornado: { h: 64, ground: true, wide_top: true, role: 'vfx', effect: 'this same tornado funnel (same shape, size and colors as the reference), spinning', poses: {
+  fx_tornado: { h: 64, ground: true, wide_top: true, role: 'vfx', effect: 'this same tornado funnel (same shape, size and colors as the reference), spinning, ALWAYS upright in every frame: the wide round opening at the TOP and the thin tip touching the ground at the BOTTOM, every swirl band complete with rounded tapered ends', poses: {
     f1: 'the funnel with swirl stripes and leaves in one position', f2: 'the same funnel, swirl stripes rotated a quarter turn, leaves moved around it',
     f3: 'the same funnel, swirl stripes rotated half a turn, leaves on the other side', f4: 'the same funnel, swirl stripes rotated three quarters, leaves moved again' }, prompt: `${FX}a cartoon tornado whirlwind funnel of pale green and white swirling wind with a few small leaves` },
   fx_avalanche: { h: 72, facing: true, ground: true, wideSheets: true, frames: 3, role: 'vfx', effect: 'this same avalanche snow wall (same shape, size and colors as the reference), rolling forward', poses: {
@@ -544,6 +545,7 @@ export const ART = {
     poses: {
       idle: 'crouched still on its haunches like a stone statue on a small pedestal, wings folded, eyes dark', walk_a: 'flying, wings up', walk_b: 'flying, wings down',
       windup: 'waking up, wings spread wide, eyes glowing red, cracks of stone falling off', attack: 'diving forward to the RIGHT with claws out',
+      death: 'defeated: crumbled on the ground into a pile of broken grey stone chunks, a cracked wing and the horned head on top, eyes dark',
     },
   },
   necromancer: {
@@ -558,6 +560,8 @@ export const ART = {
       idle: 'closed, looking exactly like a normal treasure chest with gold trim, no teeth, no legs showing', walk_a: 'hopping, lid half open showing teeth, near leg forward', walk_b: 'hopping, lid half open showing teeth, far leg forward',
       windup: 'lid snapping open wide, tongue lashing out',
       attack: 'lunging forward to the RIGHT, lid wide open, teeth and tongue out',
+      hurt: 'recoiling from a hit, lid half shut, tongue pulled in, eyes squeezed shut',
+      death: 'defeated: tipped over on its side on the ground, lid hanging open, tongue limp, a few gold coins spilled out, X eyes',
     },
   },
   lich_king: {
@@ -617,11 +621,14 @@ export const ART = {
       death: 'fading away: the body dissolving into grey smoke from the feet up',
     },
   },
-  // blocos de parede (barreiras do terreno): postos lado a lado formam muros, corredores e salas
-  ruin_wall_block: { w: 30, shadow: true, ref: 'ruined_wall', prompt: 'a single chunky block-shaped SECTION of an old crumbling grey stone brick wall, about as wide as it is tall, flat straight left and right sides (made to be placed side by side in a row), a little green moss on top, front view, like a top-down RPG map wall piece' },
-  ruin_wall_block2: { w: 30, shadow: true, ref: 'ruined_wall', prompt: 'a single chunky block-shaped SECTION of an old crumbling grey stone brick wall, about as wide as it is tall, a few cracked and missing bricks, ivy hanging on one side, flat straight left and right sides (made to be placed side by side in a row), front view, like a top-down RPG map wall piece' },
-  rock_wall_block: { w: 32, shadow: true, ref: 'rock', prompt: 'a tight cluster of large grey-brown boulders stacked together forming a short rocky ridge section, about as wide as it is tall, a few orange autumn leaves on top, front view, like a top-down RPG map cliff piece' },
-  hedge_block: { w: 32, shadow: true, ref: 'bush', prompt: 'a dense tall square-ish hedge bush section with ORANGE and RED autumn leaves, about as wide as it is tall, flat left and right sides (made to be placed side by side in a row), front view, like a top-down RPG map hedge piece' },
+  // barreiras lineares (peças longas: muros, grades, abismos, troncos, riachos)
+  ruin_wall_long: { w: 128, aspect: '21:9', ref: 'ruined_wall', prompt: 'a LONG straight horizontal section of an old crumbling grey stone brick castle wall, about four times wider than tall, green moss and a few weeds on top, a couple of cracked bricks, both ends broken off with flat vertical edges, front view, like a top-down RPG map wall piece' },
+  ruin_wall_vert: { h: 128, aspect: '9:16', ref: 'ruined_wall', prompt: 'a LONG straight section of an old grey stone brick wall running VERTICALLY from the top of the image to the bottom, seen from above at a top-down 3/4 RPG angle: we see the mossy top surface of the wall as a long narrow strip and a little of its front face at the bottom end, about five times taller than wide, both ends cut flat' },
+  iron_fence: { w: 128, aspect: '21:9', ref: 'gravestone', prompt: 'a LONG straight horizontal section of an old rusty black wrought-iron graveyard fence with pointed spear-tip bars and two stone posts at the ends, about four times wider than tall, front view, like a top-down RPG map fence piece' },
+  chasm: { w: 128, aspect: '21:9', ref: 'ground_ruins', prompt: 'a LONG narrow dark bottomless chasm hole seen from DIRECTLY ABOVE (top-down), horizontal, about five times longer than wide: ONLY the hole and its thin jagged grey rocky rim, pitch black inside with a faint purple glow deep down; NO floor, NO ground and NO rectangle around it, the rim is the outer edge of the image subject' },
+  fallen_log_long: { w: 128, aspect: '21:9', ref: 'mossy_log', prompt: 'a HUGE fallen tree trunk lying horizontally on the ground, about four times wider than tall, rough brown bark, a broken stump end on one side and a few branches on the other, green moss and orange autumn leaves on top, front view, like a top-down RPG map obstacle' },
+  rock_ridge: { w: 128, aspect: '21:9', ref: 'rock', prompt: 'a LONG low horizontal rocky ridge made of big grey-brown boulders packed together, about four times wider than tall, a few orange autumn leaves and small bushes on top, front view, like a top-down RPG map cliff piece' },
+  creek: { w: 128, aspect: '21:9', ref: 'ground', prompt: 'a narrow gently winding creek of clear blue water seen from DIRECTLY ABOVE (top-down), running horizontally from the left edge to the right edge, about five times longer than wide, muddy banks with small stones and orange fallen leaves floating, flat decal' },
   // baús da partida: madeira (1 prêmio), prata (3) e ouro (5), fechados e abertos (a luz que sai é desenhada pelo jogo)
   chest_silver: { h: 22, shadow: true, edit: 'chest', prompt: 'turn it into a SILVER treasure chest: dark blue-grey wood with polished shiny silver metal bands, silver corners and a silver lock with a small blue gem' },
   chest_gold: { h: 23, shadow: true, edit: 'chest', prompt: 'turn it into a luxurious GOLDEN treasure chest: the whole chest made of shiny gold with ornate gold trim and engravings, and a big red ruby on the lock' },

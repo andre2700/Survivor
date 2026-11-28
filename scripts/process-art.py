@@ -349,6 +349,8 @@ def drop_slivers(im, q=4):
         return im
     body = max(regions, key=len)
     near = body[::4]
+    # casinhas das manchas que ficam (o corpo e as partes grandes): nunca são apagadas
+    solid = {p for r in regions if r is body or len(r) >= len(body) * 0.4 for p in r}
     out = im.copy()
     for pts in regions:
         if pts is body or len(pts) >= len(body) * 0.4:
@@ -358,9 +360,13 @@ def drop_slivers(im, q=4):
         gap = min(min((x - bx) ** 2 + (y - by) ** 2 for bx, by in near) for x, y in pts[::max(1, len(pts) // 20)]) ** 0.5
         at_edge = min(xs) <= 1 or max(xs) >= sw - 2
         if (at_edge and len(pts) < len(body) * 0.1) or gap > sh * 0.12:
-            x0, x1 = min(xs) * q, (max(xs) + 1) * q
-            y0, y1 = min(y for _, y in pts) * q, (max(y for _, y in pts) + 1) * q
-            out.paste((0, 0, 0, 0), (max(0, x0 - q), max(0, y0 - q), min(w, x1 + q), min(h, y1 + q)))
+            # apaga só o pedaço (as casinhas dele), não o retângulo em volta: o retângulo mordia o
+            # corpo quando o pedaço ficava perto dele (o "dente" quadrado no topo do tornado)
+            # (com a borda fininha em volta, desde que ela não seja do corpo)
+            cells = {(x + dx, y + dy) for x, y in pts for dx in (-1, 0, 1) for dy in (-1, 0, 1)} - solid
+            for x, y in cells:
+                if 0 <= x < sw and 0 <= y < sh:
+                    out.paste((0, 0, 0, 0), (x * q, y * q, min(w, (x + 1) * q), min(h, (y + 1) * q)))
     return crop_opaque(out)
 
 

@@ -11,7 +11,7 @@ import { loadSave, writeSave } from '../systems/save';
 import { DEV_TOOLS } from '../systems/dev';
 import { sfx } from '../systems/sfx';
 import { RARITIES, describeOption } from '../systems/upgrades';
-import { FONT, button, goldTitle, panel, starIcon, text, px } from '../ui/theme';
+import { FONT, button, goldTitle, onTap, panel, starIcon, text, px } from '../ui/theme';
 import { tierName } from '../data/difficulty';
 import { RARITIES as ITEM_RARITIES, itemName } from '../data/items';
 import { itemCard, rarityHex } from '../ui/items';
@@ -126,7 +126,7 @@ export class LevelUpScene extends Phaser.Scene {
         c.setAlpha(0).setX(width / 2 + 30);
         this.tweens.add({ targets: c, alpha: 1, x: width / 2, duration: 200, delay: 70 * i, ease: 'Quad.Out' });
       }
-      c.on('pointerup', () => {
+      onTap(c, () => {
         if (busy) return;
         if (this.mode === 'banish') {
           if (game.banish(i)) sfx('select');
@@ -143,7 +143,7 @@ export class LevelUpScene extends Phaser.Scene {
         busy = true;
         sfx('select');
         this.tweens.add({ targets: c, scale: 1.05, duration: 90, yoyo: true, onComplete: () => game.chooseUpgrade(opt) });
-      });
+      }, { delay: this.mode === 'pick' ? 450 : 150 });
     });
 
     if (!showTools) return;

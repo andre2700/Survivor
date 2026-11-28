@@ -13,7 +13,7 @@ import { loadSave, writeSave } from '../systems/save';
 import { DEV_TOOLS } from '../systems/dev';
 import { playMusic, setMusicEnabled } from '../systems/music';
 import { setSoundEnabled, sfx, unlockAudio } from '../systems/sfx';
-import { FONT, button, goldTitle, panel, text, px } from '../ui/theme';
+import { FONT, button, goldTitle, panel, text, px, onTap } from '../ui/theme';
 import { formatTime } from './HudScene';
 
 export class BootScene extends Phaser.Scene {
@@ -352,7 +352,7 @@ export class ShopScene extends Phaser.Scene {
       // pontinho: tem melhoria que dá para comprar nesta aba
       if (affordable && !on) tab.add(this.add.circle(-tabW / 2 + 12, -14, 4, 0x8cf08a));
       tab.setSize(tabW - 6, 44).setInteractive({ useHandCursor: true });
-      tab.on('pointerup', () => {
+      onTap(tab, () => {
         if (on) return;
         sfx('select');
         ShopScene.tab = c.id;

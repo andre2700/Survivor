@@ -7,7 +7,7 @@ import { BOSS_STAGES, STAGES, stageUnlocked, type RunEventId, type StageDef } fr
 import { dev } from '../systems/dev';
 import { loadSave, writeSave, type SaveData } from '../systems/save';
 import { sfx } from '../systems/sfx';
-import { FONT, button, goldTitle, panel, px, starIcon, text } from '../ui/theme';
+import { FONT, button, goldTitle, panel, px, starIcon, text, onTap } from '../ui/theme';
 import { VIEW, WIDE_COL, col, isWide, pointerPos, setupCamera } from '../ui/view';
 
 /** Cor da etiqueta de clima. */
@@ -344,7 +344,7 @@ export class StageScene extends Phaser.Scene {
     g.fillStyle(0xfff2c0, 1).fillTriangle(dir * 9, 0, -dir * 6, -10, -dir * 6, 10);
     c.add(g);
     c.setSize(48, 48).setInteractive({ useHandCursor: true });
-    c.on('pointerup', () => this.go(dir));
+    onTap(c, () => this.go(dir));
     this.tweens.add({ targets: c, x: x + dir * 4, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     return c;
   }
@@ -356,7 +356,7 @@ export class StageScene extends Phaser.Scene {
     g.fillStyle(0xfff2c0, 1).fillTriangle(dir * 7, 0, -dir * 5, -8, -dir * 5, 8);
     c.add(g);
     c.setSize(34, 30).setInteractive({ useHandCursor: true });
-    c.on('pointerup', onClick);
+    onTap(c, onClick);
     return c;
   }
 

@@ -8,19 +8,43 @@
 import Phaser from 'phaser';
 import { frameName } from '../art/textures';
 import type { Enemy } from '../entities';
-import type { GameScene } from '../scenes/GameScene';
+import { LAYER, type GameScene } from '../scenes/GameScene';
 import SPRITES from '../art/sprites.json';
 import { sfx } from './sfx';
 
 export type WallStyle = 'ruins' | 'grove';
 
-const STYLES: Record<WallStyle, { blocks: string[]; rubble: number }> = {
-  ruins: { blocks: ['ruin_wall_block', 'ruin_wall_block2'], rubble: 0x9a948a },
-  grove: { blocks: ['rock_wall_block', 'rock_wall_block', 'hedge_block'], rubble: 0x8a7a5a },
+/**
+ * Peça longa de barreira: em pé (muro, grade, tronco, crista de pedra; vista de frente, só deitada) ou no
+ * chão (abismo, riacho; vista de cima, gira para ficar em pé). `vert`: arte própria para muro em pé.
+ * `thick`: espessura da colisão (px). `w`: peso no sorteio.
+ */
+interface Piece {
+  tex: string;
+  ground?: boolean;
+  vert?: boolean;
+  thick: number;
+  w: number;
+}
+
+const STYLES: Record<WallStyle, { h: Piece[]; v: Piece[]; rubble: number }> = {
+  ruins: {
+    h: [{ tex: 'ruin_wall_long', thick: 16, w: 4 }, { tex: 'iron_fence', thick: 12, w: 2 }, { tex: 'chasm', ground: true, thick: 20, w: 1 }],
+    v: [{ tex: 'ruin_wall_vert', vert: true, thick: 22, w: 3 }, { tex: 'chasm', ground: true, thick: 20, w: 1 }],
+    rubble: 0x9a948a,
+  },
+  grove: {
+    h: [{ tex: 'fallen_log_long', thick: 16, w: 3 }, { tex: 'rock_ridge', thick: 18, w: 3 }, { tex: 'creek', ground: true, thick: 16, w: 2 }],
+    v: [{ tex: 'creek', ground: true, thick: 16, w: 1 }],
+    rubble: 0x8a7a5a,
+  },
 };
 
+/** Comprimento de cada peça (px) antes de ajustar ao muro. */
+const PIECE_LEN = 112;
+
 /** Tamanho da região (px), raio livre em volta do início e casas do mapa de distâncias. */
-export const WALLS = { region: 640, clear: 300, cell: 16, fieldW: 76, fieldH: 92, block: 32, stepY: 13 };
+export const WALLS = { region: 640, clear: 300, cell: 16, fieldW: 76, fieldH: 92 };
 
 /** Quem passa por cima dos muros. */
 const FLYERS = new Set(['bat', 'vulture', 'wisp', 'lost_soul', 'winged_imp', 'floating_eye', 'mosquito', 'ember_bat', 'snow_owl', 'phantom_knight']);
@@ -205,29 +229,43 @@ export class Walls {
     else add(x, y, x, y + b);
   }
 
-  /** Blocos do muro e o retângulo de colisão. */
+  /** Peças do muro (do mesmo material de ponta a ponta) e o retângulo de colisão. */
   private build(key: string, x1: number, y1: number, x2: number, y2: number, rnd: () => number): Wall {
     const sc = this.sc;
+    const horizontal = y1 === y2;
+    const list = horizontal ? this.style.h : this.style.v;
+    let r = rnd() * list.reduce((a, p) => a + p.w, 0);
+    const piece = list.find((p) => (r -= p.w) < 0) ?? list[0];
+    const hd = (SPRITES as Record<string, { hd?: number }>)[piece.tex]?.hd ?? 1;
+    const len = horizontal ? x2 - x1 : y2 - y1;
+    // poucas peças, esticadas no comprimento (menos emendas à vista)
+    const n = Math.max(1, Math.round(len / (piece.ground || piece.vert ? PIECE_LEN * 2 : PIECE_LEN * 1.4)));
+    const span = len / n;
     const blocks: Phaser.GameObjects.Image[] = [];
-    const put = (x: number, y: number) => {
-      const tex = this.style.blocks[Math.floor(rnd() * this.style.blocks.length)];
-      const img = sc.add.image(Math.round(x), Math.round(y), 'atlas', frameName(tex)).setOrigin(0.5, 0.86).setDepth(y);
-      // a imagem tem textura em alta resolução e sombra em volta: o corpo do bloco fica com ~WALLS.block px
-      const hd = (SPRITES as Record<string, { hd?: number }>)[tex]?.hd ?? 1;
-      img.setScale((WALLS.block * 1.25) / (img.width / hd)).setFlipX(rnd() < 0.5);
+    for (let i = 0; i < n; i++) {
+      const a = (horizontal ? x1 : y1) + span * i;
+      const img = sc.add.image(0, 0, 'atlas', frameName(piece.tex)).setFlipX(rnd() < 0.5);
+      const w = img.width / hd;
+      const h = img.height / hd;
+      if (piece.ground) {
+        // vista de cima: no chão, girada quando o muro é em pé
+        img.setScale((span + 8) / w, (PIECE_LEN + 8) / w).setDepth(LAYER.groundDecor);
+        if (horizontal) img.setPosition(a + span / 2, y1);
+        else img.setPosition(x1, a + span / 2).setAngle(90);
+      } else if (piece.vert) {
+        // muro em pé visto de cima: cada peça cobre o seu trecho, apoiada na base
+        img.setScale((PIECE_LEN + 8) / h, (span + 8) / h).setOrigin(0.5, 1).setPosition(x1, a + span + 6).setDepth(a + span + 6);
+      } else {
+        // vista de frente, deitada: a base no traço do muro
+        img.setScale((span + 10) / w, (PIECE_LEN + 10) / w).setOrigin(0.5, 0.85).setPosition(a + span / 2, y1).setDepth(y1);
+      }
       blocks.push(img);
-    };
-    const half = WALLS.block / 2;
-    if (y1 === y2) {
-      const len = x2 - x1;
-      const n = Math.max(1, Math.round(len / (WALLS.block * 0.8)));
-      for (let i = 0; i <= n; i++) put(x1 + (len * i) / n, y1);
-      return { key, x1, y1, x2, y2, r: { x: x1 - half + 2, y: y1 - 12, w: len + WALLS.block - 4, h: 16 }, blocks };
     }
-    const len = y2 - y1;
-    const n = Math.max(1, Math.round(len / WALLS.stepY));
-    for (let i = 0; i <= n; i++) put(x1, y1 + (len * i) / n);
-    return { key, x1, y1, x2, y2, r: { x: x1 - half + 4, y: y1 - 12, w: WALLS.block - 8, h: len + 16 }, blocks };
+    const t = piece.thick;
+    const rect = horizontal
+      ? { x: x1 - 4, y: piece.ground ? y1 - t / 2 : y1 - t + 4, w: len + 8, h: t }
+      : { x: x1 - t / 2, y: y1 - 8, w: t, h: len + 14 };
+    return { key, x1, y1, x2, y2, r: rect, blocks };
   }
 
   private reindex() {
@@ -427,7 +465,9 @@ export class Walls {
     const p = this.sc.player;
     for (const w of this.near(p.x, p.y + 20)) {
       for (const b of w.blocks) {
-        const behind = Math.abs(b.x - p.x) < 22 && p.y < b.y && p.y > b.y - 34;
+        // só as peças em pé vistas de frente (as do chão e as em pé de cima não escondem o herói)
+        if (b.depth < 0 || b.originY === 1) continue;
+        const behind = Math.abs(b.x - p.x) < b.displayWidth / 2 && p.y < b.y && p.y > b.y - b.displayHeight * 0.8;
         b.setAlpha(behind ? 0.5 : 1);
       }
     }

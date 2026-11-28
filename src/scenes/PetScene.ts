@@ -8,7 +8,7 @@ import { atCap, canEvolve, eggReady, evolve, feed, hatch, reqProgress, type Egg 
 import { loadSave, writeSave, type SaveData } from '../systems/save';
 import { getPref, nextPref } from '../ui/prefs';
 import { sfx } from '../systems/sfx';
-import { button, goldTitle, panel, text } from '../ui/theme';
+import { button, goldTitle, panel, text, onTap } from '../ui/theme';
 import { VIEW, WIDE_COL, col, isWide, setupCamera } from '../ui/view';
 import { goldPill, menuBackground } from './MenuScenes';
 
@@ -99,7 +99,7 @@ export class PetScene extends Phaser.Scene {
         petImage(this, x, y - 3, p.forms[have.stage].texture, cell * 0.7);
         text(this, x, y + cell / 2 - 9, have.plus ? `+${have.plus}` : `nv ${have.level}`, 9, '#ffe9a0', { bold: true, strokeThickness: 3 });
         if (save.activePet === p.id) text(this, x + cell / 2 - 9, y - cell / 2 + 10, '✓', 10, '#8cf08a', { bold: true, strokeThickness: 3 });
-        this.add.zone(x, y, cell, cell).setInteractive({ useHandCursor: true }).on('pointerup', () => {
+        onTap(this.add.zone(x, y, cell, cell).setInteractive({ useHandCursor: true }), () => {
           sfx('select');
           this.scene.restart({ view: p.id });
         });
@@ -232,7 +232,7 @@ export class PetScene extends Phaser.Scene {
     g.fillStyle(0x0d0b16, 1).fillRoundedRect(x - bw / 2, y + cell / 2 - 12, bw, 5, 2);
     g.fillStyle(ready ? 0x8cf08a : 0xffd86a, 1).fillRoundedRect(x - bw / 2, y + cell / 2 - 12, Math.max(3, bw * (egg.progress / egg.need)), 5, 2);
     if (ready) text(this, x, y - cell / 2 + 10, 'PRONTO', 8, '#8cf08a', { bold: true, strokeThickness: 3 });
-    this.add.zone(x, y, cell, cell).setInteractive({ useHandCursor: true }).on('pointerup', () => {
+    onTap(this.add.zone(x, y, cell, cell).setInteractive({ useHandCursor: true }), () => {
       if (ready) return this.hatchEgg(egg, img);
       if (i === 0) return;
       // passa este ovo para a frente da fila (o progresso de cada ovo fica guardado)

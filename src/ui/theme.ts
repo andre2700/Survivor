@@ -109,11 +109,43 @@ export function button(scene: Phaser.Scene, x: number, y: number, label: string,
   };
   container.on('pointerdown', () => press(true));
   container.on('pointerout', () => press(false));
-  container.on('pointerup', () => {
-    press(false);
-    onClick();
-  });
+  container.on('pointerup', () => press(false));
+  onTap(container, onClick);
   return container;
+}
+
+export interface TapOptions {
+  /** quanto tempo (ms) depois de criado o objeto passa a aceitar toques (telas que abrem no meio da ação) */
+  delay?: number;
+}
+
+/** Quanto o dedo pode andar (px lógicos) e ainda contar como toque, não como arrastar. */
+const TAP_SLOP = 12;
+
+/**
+ * Toque de verdade: o dedo encostou NESTE objeto (depois de ele aparecer) e saiu dele sem arrastar.
+ * Evita os cliques acidentais: dedo que já estava na tela quando a tela abriu (o joystick quando sobe
+ * de nível), soltar o dedo em cima de um botão depois de rolar uma lista ou deslizar entre fases, e o
+ * segundo toque de um toque duplo caindo na tela seguinte.
+ */
+export function onTap(obj: Phaser.GameObjects.GameObject, fn: () => void, opts: TapOptions = {}) {
+  const born = performance.now() + (opts.delay ?? 150);
+  let down: { id: number; x: number; y: number } | null = null;
+  obj.on('pointerdown', (p: Phaser.Input.Pointer) => {
+    down = performance.now() >= born ? { id: p.id, x: p.x, y: p.y } : null;
+  });
+  obj.on('pointerup', (p: Phaser.Input.Pointer) => {
+    const d = down;
+    down = null;
+    if (!d || d.id !== p.id) return;
+    const zoom = obj.scene?.cameras.main.zoom || 1;
+    if (Math.hypot(p.x - d.x, p.y - d.y) / zoom > TAP_SLOP) return;
+    fn();
+  });
+  obj.on('pointerout', () => {
+    down = null;
+  });
+  return obj;
 }
 
 /** Barra de progresso com moldura (vida, XP, chefe). */
