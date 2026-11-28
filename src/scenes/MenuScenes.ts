@@ -1,3 +1,5 @@
+import { challengeState } from '../systems/challenge';
+import { today } from '../data/missions';
 import Phaser from 'phaser';
 import { settings } from '../systems/settings';
 import { canEvolve, eggReady } from '../systems/pets';
@@ -194,6 +196,18 @@ export class MenuScene extends Phaser.Scene {
       this.seeTip('missions');
       this.scene.start('Missions');
     }, { width: 84, height: 28, size: 11, icon: 'icon_star' }).setDepth(10);
+    // desafio maldito do dia, logo abaixo (selo "!" enquanto não vencer o de hoje)
+    button(this, mx, 88, 'DESAFIO', () => {
+      unlockAudio();
+      sfx('select');
+      this.scene.start('Challenge');
+    }, { width: 84, height: 28, size: 11, icon: 'icon_skull', variant: 'purple' }).setDepth(10);
+    if (challengeState(save).wonDay !== today()) {
+      const badge = this.add.container(mx + 40, 76).setDepth(11);
+      badge.add(this.add.circle(0, 0, 10, 0xb060ff).setStrokeStyle(2, 0xffffff));
+      badge.add(text(this, 0, 0, '!', 11, '#ffffff', { bold: true }));
+      this.tweens.add({ targets: badge, scale: 1.15, duration: 500, yoyo: true, repeat: -1 });
+    }
     const pending = pendingRewards(save);
     writeSave(save);
     if (pending) {

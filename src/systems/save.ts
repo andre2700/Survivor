@@ -53,6 +53,8 @@ export interface SaveData {
   tips: string[];
   /** eventos já encontrados em cada fase (o mapa mostra "?" nos que faltam) */
   seen: Partial<Record<StageId, RunEventId[]>>;
+  /** desafio maldito do dia: selos, sequência e recorde do dia */
+  challenge?: import('./challenge').ChallengeState;
   /** encontros com o Observador: vistos, perseguições e fugas */
   observer?: { seen: number; chased: number; escaped: number };
   /** já viu o final do jogo (vencer a Cidadela no Normal) */

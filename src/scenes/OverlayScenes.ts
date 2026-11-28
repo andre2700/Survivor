@@ -16,6 +16,7 @@ import { tierName } from '../data/difficulty';
 import { RARITIES as ITEM_RARITIES, itemName } from '../data/items';
 import { itemCard, rarityHex } from '../ui/items';
 import { getStage } from '../data/stages';
+import { challengeFor, startChallenge } from '../systems/challenge';
 import type { GameScene, RunResult } from './GameScene';
 import { formatTime } from './HudScene';
 
@@ -347,6 +348,18 @@ function starsRow(scene: Phaser.Scene, result: RunResult, cx: number, y: number)
   if (done.length) text(scene, cx, y + 20, done.join(' · '), 10, '#ffe9a0', { wrap: VIEW.width - 40 });
 }
 
+/** Linhas do desafio do dia no resumo do fim da partida. */
+function challengeRows(result: RunResult): [string, string][] {
+  const c = result.challenge;
+  if (!c) return [];
+  const rows: [string, string][] = [['Recorde de hoje', formatTime(c.best)]];
+  if (c.first) {
+    rows.push(['Selo Maldito', `+1 (${c.seals} no total)`], ['Dias seguidos', String(c.streak)]);
+    if (c.mythic) rows.push(['Prêmio dos selos', 'item MÍTICO!']);
+  } else if (c.won) rows.push(['Desafio de hoje', 'já vencido']);
+  return rows;
+}
+
 export class VictoryScene extends Phaser.Scene {
   constructor() {
     super('Victory');
@@ -407,11 +420,12 @@ export class GameOverScene extends Phaser.Scene {
     save.bestTime = Math.max(save.bestTime, result.time);
     save.bestKills = Math.max(save.bestKills, result.kills);
     save.bestCycle = Math.max(save.bestCycle ?? 0, result.cycle);
-    if (result.victory && !result.endless) save.victories++;
+    const won = result.victory && !result.endless && !result.challenge;
+    if (won) save.victories++;
     recordRun(save, {
       runs: 1, kills: result.kills, seconds: Math.floor(result.time), bosses: result.bosses, gems: result.gems,
       reactions: result.reactionCount, elites: result.elites, petRuns: result.withPet ? 1 : 0, gold: result.gold,
-      victories: result.victory && !result.endless ? 1 : 0,
+      victories: won ? 1 : 0,
     });
     writeSave(save);
 
@@ -426,7 +440,8 @@ export class GameOverScene extends Phaser.Scene {
       ? goldTitle(this, lx, 48, title, 32)
       : text(this, lx, 48, title, 32, '#ff6a5a', { bold: true, stroke: '#2a0608', strokeThickness: 6 });
     this.tweens.add({ targets: t, scale: { from: 0.5, to: 1 }, duration: 420, ease: 'Back.Out' });
-    text(this, lx, 76, `${getCharacter(result.character).name} · ${getStage(result.stage).name} · ${tierName(result.tier)}`, 13, '#c8cce0');
+    const sub = result.challenge ? `DESAFIO DO DIA · ${getStage(result.stage).name}` : `${getCharacter(result.character).name} · ${getStage(result.stage).name} · ${tierName(result.tier)}`;
+    text(this, lx, 76, sub, 13, result.challenge ? '#d6a6ff' : '#c8cce0');
 
     const rows: [string, string][] = [
       ['Tempo', formatTime(result.time) + (newRecord ? '  · recorde!' : '')],
@@ -435,6 +450,7 @@ export class GameOverScene extends Phaser.Scene {
       ['Abates', formatNumber(result.kills)],
       ['Nível', String(result.level)],
       ['Ouro', `+${formatNumber(result.gold)}`],
+      ...challengeRows(result),
     ];
     const rowsH = rows.length * 22 + 20;
     const y0 = 94;
@@ -480,7 +496,11 @@ export class GameOverScene extends Phaser.Scene {
       this.scene.stop();
       this.scene.start(target);
     };
-    button(this, lx, height - 86, 'JOGAR DE NOVO', () => restart('Game'), { width: 220, height: 44, size: 16, variant: 'primary' });
+    button(this, lx, height - 86, 'JOGAR DE NOVO', () => {
+      // desafio: de novo o desafio de hoje
+      if (result.challenge) startChallenge(challengeFor());
+      restart('Game');
+    }, { width: 220, height: 44, size: 16, variant: 'primary' });
     button(this, lx, height - 36, 'MENU', () => restart('Menu'), { width: 220, height: 38, size: 14 });
   }
 }

@@ -40,6 +40,7 @@ import { MapHazards, trapTexture } from '../systems/mapHazards';
 import { TRAPS, Traps, type TrapKind } from '../systems/traps';
 import { Walls } from '../systems/walls';
 import { OBSERVER, Observer } from '../systems/observer';
+import { CHALLENGE, bannedWeapons, challengeState, takeChallenge, yesterday, type Challenge, type CurseId } from '../systems/challenge';
 import { DeathFx } from '../systems/deathFx';
 import { ItemEffects } from '../systems/itemEffects';
 import { activeEffects, addItems, bestEquippedRarity, equipmentModifiers, nextUid } from '../systems/inventory';
@@ -118,6 +119,8 @@ export interface RunResult {
   };
   /** objetivos da fase cumpridos nesta partida (estrelas) */
   stars: boolean[];
+  /** desafio do dia: prêmio da primeira vitória do dia (ou já vencido hoje), selos e sequência */
+  challenge?: { first: boolean; won: boolean; gold: number; seals: number; streak: number; mythic: boolean; best: number };
   /** o que a vitória liberou (próxima fase, próxima dificuldade) */
   unlocked?: string;
   endless: boolean;
@@ -225,6 +228,12 @@ export class GameScene extends Phaser.Scene {
   walls!: Walls;
   /** o Observador (encontro raro) */
   observer!: Observer;
+  /** desafio maldito do dia (null numa partida normal) */
+  challenge: Challenge | null = null;
+  /** maldição do desafio ativa */
+  cursed(id: CurseId) {
+    return !!this.challenge?.curses.includes(id);
+  }
   private deathFx!: DeathFx;
   /** eventos aleatórios, aliado e itens do mapa */
   runEvents!: RunEvents;
@@ -333,7 +342,9 @@ export class GameScene extends Phaser.Scene {
       };
     }
     this.char = getCharacter(save.selected);
-    const stage = getStage(save.stage);
+    // desafio do dia: a fase dele (mesmo bloqueada), no Normal
+    this.challenge = takeChallenge();
+    const stage = getStage(this.challenge?.stage ?? save.stage);
     this.stage = stage.playable ? stage : STAGES[0];
     playMusic(this.stage.id);
     setBattleMusic(false);
@@ -341,6 +352,8 @@ export class GameScene extends Phaser.Scene {
     this.completed = new Set();
     this.bossDown = false;
     this.baseMods = [...this.char.mods, ...metaModifiers(save.meta), ...equipmentModifiers(save)];
+    if (this.cursed('glass')) this.baseMods.push({ stat: 'maxHp', pct: -0.5 }, { stat: 'power', flat: 0.5 });
+    if (this.cursed('haste')) this.baseMods.push({ stat: 'moveSpeed', pct: 0.1 });
     this.loadout = { weapons: { [this.char.weapon]: 1 }, stats: {} };
     this.recomputeStats();
     this.hp = this.stats.maxHp;
@@ -361,7 +374,7 @@ export class GameScene extends Phaser.Scene {
     this.bossesCalled = 0;
     this.bossesDown = 0;
     this.bonusPaid = false;
-    this.tier = save.tier[this.stage.id] ?? 0;
+    this.tier = this.challenge ? 0 : save.tier[this.stage.id] ?? 0;
     this.miniBoss = null;
     this.bossSpawned = false;
     this.endless = false;
@@ -378,8 +391,8 @@ export class GameScene extends Phaser.Scene {
     this.elitesKilled = 0;
     this.petReward = undefined;
     // Caos (item): +1 opção a cada nível
-    this.numOptions = 3 + (save.meta.choices ?? 0) + (fx.chaos ? 1 : 0);
-    this.banned = new Set();
+    this.numOptions = 3 + (save.meta.choices ?? 0) + (fx.chaos ? 1 : 0) + (this.cursed('plain') ? 1 : 0);
+    this.banned = new Set(this.challenge ? bannedWeapons(this.challenge) : []);
     this.lockedNext = [];
     this.currentOptions = [];
     this.joy = { x: 0, y: 0 };
@@ -581,7 +594,7 @@ export class GameScene extends Phaser.Scene {
   openChest(tier: ChestTier) {
     if (this.state !== 'playing') return;
     const prizes = rollChest(tier, {
-      loadout: this.loadout, luck: this.stats.luck, hurt: this.hp < this.stats.maxHp - 0.5, stage: this.stageIndex, tier: this.tier,
+      loadout: this.loadout, luck: this.stats.luck, hurt: this.hp < this.stats.maxHp - 0.5 && !this.cursed('noheal'), stage: this.stageIndex, tier: this.tier,
     });
     this.chestOpen = { tier, prizes };
     this.state = 'chest';
@@ -663,7 +676,7 @@ export class GameScene extends Phaser.Scene {
     this.updateCorpses(dt);
     this.elements.tick(dt);
 
-    if (this.stats.regen > 0 && this.elapsed >= this.noRegenUntil) this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.regen * dt);
+    if (this.stats.regen > 0 && this.elapsed >= this.noRegenUntil && !this.cursed('noheal')) this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.regen * dt);
 
     const cam = this.cameras.main;
     const vx = Math.floor(this.player.x - this.viewW / 2);
@@ -899,7 +912,12 @@ export class GameScene extends Phaser.Scene {
     if (!e) return null;
     const d = this.difficulty();
     const curse = 1 + this.stats.curse;
-    e.spawn(def, x, y, d.hp * (def.boss ? 1 : curse), d.damage, elite);
+    e.spawn(def, x, y, d.hp * (def.boss ? 1 : curse) * (this.cursed('giants') ? 1.6 : 1), d.damage, elite);
+    if (this.cursed('giants') && !def.object) {
+      e.baseScale *= 1.5;
+      e.setScale(e.baseScale);
+      e.speed *= 0.85;
+    }
     // primeiro ataque de quem tem habilidade: um pouco depois de aparecer, sem todos juntos
     if (def.skill && !def.boss) e.attackTimer = this.elapsed + 1 + Math.random() * 2;
     e.alpha = 0;
@@ -986,7 +1004,7 @@ export class GameScene extends Phaser.Scene {
       this.elements.update(e, t, dt);
       if (!e.active) continue;
       // maldição do santuário: todos os inimigos 30% mais rápidos
-      const slow = still ? 0 : this.elements.speedFactor(e, t) * (t < this.cursedUntil ? 1.3 : 1) * this.weatherFoes;
+      const slow = still ? 0 : this.elements.speedFactor(e, t) * (t < this.cursedUntil ? 1.3 : 1) * this.weatherFoes * (this.cursed('haste') ? 1.3 : 1);
       let vx = (dx / d) * e.speed * slow;
       let vy = (dy / d) * e.speed * slow;
       // guerra de tribos: com o herói longe, cada guerreiro luta com o rival mais próximo
@@ -1321,7 +1339,9 @@ export class GameScene extends Phaser.Scene {
     }
     rate *= tierScaling(this.tier).rate;
     rate *= 1 + this.stats.curse;
-    max = Math.min(MAX_ENEMIES, Math.round(max * (1 + this.stats.curse)));
+    const horde = this.cursed('horde') ? 2 : 1;
+    rate *= horde;
+    max = Math.min(MAX_ENEMIES, Math.round(max * (1 + this.stats.curse) * horde));
     this.spawnAcc += rate * dt;
     while (this.spawnAcc >= 1) {
       this.spawnAcc -= 1;
@@ -1441,6 +1461,8 @@ export class GameScene extends Phaser.Scene {
   // ---------- Coletáveis ----------
 
   dropPickup(kind: PickupKind, x: number, y: number, value: number) {
+    // desafio Sem Cura: nenhum coração cai
+    if (kind === 'heart' && this.cursed('noheal')) return;
     if (kind === 'gem' && this.pickups.countActive() > 300) {
       // muitas gemas: soma o valor numa gema existente
       const gems = this.pickups.items.filter((p) => p.active && p.kind === 'gem');
@@ -1537,6 +1559,7 @@ export class GameScene extends Phaser.Scene {
 
   private rollCurrent() {
     this.currentOptions = rollOptions(this.loadout, this.numOptions, this.stats.luck, this.banned, this.lockedNext);
+    if (this.cursed('plain')) this.currentOptions = this.currentOptions.map((o) => ({ ...o, rarity: 0 }));
   }
 
   private openLevelUp() {
@@ -1587,7 +1610,7 @@ export class GameScene extends Phaser.Scene {
   chooseUpgrade(opt: UpgradeOption) {
     this.tutorial.onCardPicked();
     if (opt.kind === 'gold') this.gold += 25;
-    else if (opt.kind === 'heal') this.hp = Math.min(this.stats.maxHp, this.hp + 40);
+    else if (opt.kind === 'heal' && !this.cursed('noheal')) this.hp = Math.min(this.stats.maxHp, this.hp + 40);
     else applyOption(this.loadout, opt);
     this.lockedNext = this.lockedNext.filter((o) => optionKey(o) !== optionKey(opt));
     const oldMax = this.stats.maxHp;
@@ -1774,6 +1797,12 @@ export class GameScene extends Phaser.Scene {
       this.time.delayedCall(500, () => this.openVictory());
       return;
     }
+    // desafio: venceu, acabou (sem modo infinito)
+    if (this.challenge) {
+      jingle('victory');
+      this.endRun(true);
+      return;
+    }
     this.state = 'victory';
     this.observer.end(true);
     this.payRunBonus();
@@ -1826,7 +1855,7 @@ export class GameScene extends Phaser.Scene {
    * criada uma vez, em tamanho de mundo, que cobre a tela em qualquer zoom).
    */
   private updateDarkness() {
-    if (this.stage.hazard !== 'dark') return;
+    if (this.stage.hazard !== 'dark' && !this.cursed('dark')) return;
     if (!this.darkness) {
       if (!this.textures.exists('darkness')) {
         const tex = this.textures.createCanvas('darkness', 512, 512)!;
@@ -1886,8 +1915,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   result(victory: boolean): RunResult {
-    const stars = this.starsNow(this.bossDown);
-    const unlocked = this.recordStars(stars);
+    // desafio do dia: não conta estrelas nem libera fases; a vitória paga o prêmio do desafio
+    const stars = this.challenge ? [false, false, false] : this.starsNow(this.bossDown);
+    const unlocked = this.challenge ? undefined : this.recordStars(stars);
+    const challenge = this.challenge ? this.challengeReward(victory) : undefined;
     return {
       victory,
       stage: this.stage.id,
@@ -1901,6 +1932,7 @@ export class GameScene extends Phaser.Scene {
       pet: this.petReward,
       stars,
       unlocked,
+      challenge,
       endless: this.endless,
       cycle: this.cycle,
       time: this.elapsed,
@@ -1911,6 +1943,40 @@ export class GameScene extends Phaser.Scene {
       weapons: this.weapons.owned,
       reactions: REACTIONS.filter((r) => this.elements.dealt[r.id]).map((r) => ({ name: r.name, dealt: this.elements.dealt[r.id]! })),
     };
+  }
+
+  /**
+   * Prêmio do desafio do dia (uma vez por dia, na primeira vitória): ouro, item Épico ou melhor e um Selo
+   * Maldito; a cada 5 selos, um item Mítico. Guarda o recorde de tempo do dia e a sequência de dias.
+   */
+  private challengeReward(victory: boolean): NonNullable<RunResult['challenge']> {
+    const save = loadSave();
+    const st = challengeState(save);
+    const day = this.challenge!.day;
+    if (st.bestDay !== day) st.best = 0;
+    st.bestDay = day;
+    st.best = Math.max(st.best, this.elapsed);
+    const first = victory && st.wonDay !== day;
+    let gold = 0;
+    let mythic = false;
+    if (first) {
+      st.streak = st.wonDay === yesterday(day) ? st.streak + 1 : 1;
+      st.wonDay = day;
+      st.seals++;
+      gold = Math.round(CHALLENGE.gold * (1 + this.stageIndex * 0.25));
+      this.gold += gold;
+      const ilvl = dropLevel(this.stageIndex, 1);
+      const prize = [makeItem(nextUid(save), Math.max(3, rollRarity(this.stats.luck, 1, 3)), ilvl)];
+      if (st.seals % CHALLENGE.sealsForMythic === 0) {
+        prize.push(makeItem(nextUid(save), ITEM_RARITIES.length - 1, ilvl));
+        mythic = true;
+      }
+      addItems(save, prize);
+      save.newItems = (save.newItems ?? 0) + prize.length;
+      this.loot.push(...prize);
+    }
+    writeSave(save);
+    return { first, won: st.wonDay === day, gold, seals: st.seals, streak: st.streak, mythic, best: st.best };
   }
 
   /**

@@ -45,8 +45,14 @@ export function setDev(patch: Partial<DevSettings>) {
   }
 }
 
-/** Segundos até o chefe na partida padrão. */
-export const runDuration = () => dev.runMinutes * 60;
+/** Duração própria de um modo (o desafio do dia: 10 min); null = a do painel DEV (padrão 15 min). */
+let runOverride: number | null = null;
+export function setRunOverride(minutes: number | null) {
+  runOverride = minutes;
+}
+
+/** Segundos até o chefe final (a duração do DEV, se for mais curta, vale também no desafio). */
+export const runDuration = () => Math.min(dev.runMinutes, runOverride ?? dev.runMinutes) * 60;
 
 /** Converte o tempo da partida no relógio das ondas (a linha de 15 min comprimida na duração escolhida). */
 export const waveClock = (t: number) => t * (RUN_DURATION / runDuration());
