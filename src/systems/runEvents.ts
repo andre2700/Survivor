@@ -20,6 +20,8 @@ import { moveSpeed } from '../core/stats';
 import { waveClock } from './dev';
 import { loadSave, writeSave } from './save';
 import { sfx } from './sfx';
+import { CompanionBrain } from './companion';
+import { heroStride } from '../art/motion';
 import { vibrate } from './settings';
 import { CHEST_TIERS, MIMIC, rollTier, type ChestTier } from './chests';
 
@@ -64,6 +66,10 @@ interface Ally {
   until: number;
   cooldown: number;
   slots: Record<string, number>;
+  /** anda solto em volta do herói e vai atrás dos inimigos (corpo a corpo ou de longe, pela arma dele) */
+  brain: CompanionBrain;
+  /** golpe em andamento (mostra os quadros de ataque) */
+  strikeUntil: number;
 }
 
 /** Nomes que aparecem no anúncio de cada evento. */
@@ -389,7 +395,9 @@ export class RunEvents {
     this.scene.impact(c.img.x, c.img.y, 0x8cf08a, 1.6);
     this.scene.events.emit('announce', `${c.hero.name.toUpperCase()} SE JUNTA A VOCÊ!`);
     sfx('levelup');
-    this.ally = { hero: c.hero, img: c.img, until: this.scene.elapsed + 75, cooldown: 0, slots: { ...slotsOf(c.hero.texture) } };
+    const ranged = c.hero.weapon === 'wand' || c.hero.weapon === 'knives';
+    const brain = new CompanionBrain(this.scene, c.img.x, c.img.y, ranged ? { melee: false, reach: 140, speed: 1.15 } : { melee: true, reach: 22, speed: 1.3 });
+    this.ally = { hero: c.hero, img: c.img, until: this.scene.elapsed + 75, cooldown: 0, slots: { ...slotsOf(c.hero.texture) }, brain, strikeUntil: 0 };
   }
 
   /** Aliado: acompanha o herói e ataca o inimigo mais próximo com a arma inicial dele. */
@@ -404,57 +412,60 @@ export class RunEvents {
       this.ally = null;
       return;
     }
-    // fica um pouco atrás e ao lado do herói
-    const tx = p.x - sc.facing.x * 26 + 14;
-    const ty = p.y - sc.facing.y * 26 + 6;
-    const dx = tx - a.img.x;
-    const dy = ty - a.img.y;
-    const d = Math.hypot(dx, dy);
-    const moving = d > 6;
-    if (moving) {
-      const sp = Math.min(d, Math.max(110, d * 3) * dt);
-      a.img.x += (dx / d) * sp;
-      a.img.y += (dy / d) * sp;
-      a.img.setFlipX(dx < 0);
-    }
-    const pose = walkPose('hero', sc.elapsed + 0.3, moving);
-    a.img.setFrame(frameName(a.hero.texture, a.slots[pose.slot] ?? 0)).setScale(pose.sx, pose.sy).setDepth(a.img.y);
+    // anda solto: passeia em volta do herói e vai atrás dos inimigos perto dele
+    const b = a.brain;
+    const t = sc.elapsed;
+    b.update(dt, t < a.strikeUntil);
+    a.img.setPosition(b.x, b.y);
+    const moving = b.speed > 6;
+    const target = b.target;
+    a.img.setFlipX(target ? target.x < b.x : moving && Math.abs(b.vx) > 4 ? b.vx < 0 : p.flipX);
+    // o passo acompanha o deslocamento (como o herói)
+    const pose = walkPose('hero', b.walked / heroStride(a.hero.texture), moving);
+    const slot = t < a.strikeUntil ? (a.slots.attack !== undefined ? 'attack' : pose.slot) : pose.slot;
+    a.img.setFrame(frameName(a.hero.texture, a.slots[slot] ?? 0)).setScale(pose.sx, pose.sy).setDepth(a.img.y);
     a.cooldown -= dt;
-    if (a.cooldown > 0) return;
-    const target = sc.nearestEnemies(a.img.x, a.img.y, 1, 170)[0];
-    if (!target) return;
+    if (a.cooldown > 0 || !target?.active || !b.inReach(target, 6)) return;
     // força relevante: a arma inicial dele num nível que acompanha o seu, com os seus bônus de dano
     const w = WEAPONS[a.hero.weapon];
     const lvl = Math.max(3, Math.ceil(sc.level * 0.7) + sc.stageIndex * 2);
     const st = weaponStatsAt(w, lvl);
     const dmg = st.damage * damageMult(sc.stats) * 1.3;
-    a.cooldown = Math.max(0.3, st.cooldown * 0.6);
-    const ang = Math.atan2(target.y - a.img.y, target.x - a.img.x);
+    a.cooldown = Math.max(0.35, st.cooldown * 0.6);
+    a.strikeUntil = t + 0.25;
+    const ang = Math.atan2(target.y - b.y, target.x - b.x);
     a.img.setFlipX(Math.cos(ang) < 0);
-    const ranged = a.hero.weapon === 'wand' || a.hero.weapon === 'knives';
-    if (ranged) {
-      // leque de projéteis (a quantidade da arma no nível dele)
+    if (a.hero.weapon === 'wand' || a.hero.weapon === 'knives') {
+      // à distância: leque de projéteis (a quantidade da arma no nível dele)
       const n = Math.min(6, Math.floor(st.amount) + 1);
       for (let i = 0; i < n; i++) {
         const pr = sc.projectiles.get();
         if (!pr) break;
         const ai = ang + (i - (n - 1) / 2) * 0.18;
         const tex = a.hero.weapon === 'wand' ? 'proj_bolt' : 'proj_knife';
-        pr.fire(a.hero.weapon === 'wand' ? 'bolt' : 'knife', tex, a.img.x, a.img.y - 6, Math.cos(ai) * 300, Math.sin(ai) * 300, dmg, 2 + Math.floor(st.pierce), 1.2, 1, w.element, 0.6);
+        pr.fire(a.hero.weapon === 'wand' ? 'bolt' : 'knife', tex, b.x, b.y - 6, Math.cos(ai) * 300, Math.sin(ai) * 300, dmg, 2 + Math.floor(st.pierce), 1.2, 1, w.element, 0.6);
         pr.owner = null;
       }
-    } else if (Math.hypot(target.x - a.img.x, target.y - a.img.y) < 44) {
-      // golpe em área em volta do alvo
-      sc.queryEnemies(target.x, target.y, 56, (o) => {
-        if (o.active && (o.x - target.x) ** 2 + (o.y - target.y) ** 2 < 46 * 46) sc.hitEnemy(o, dmg * 1.4, 1.2, w.element, true, 0.6);
-      });
-      sc.impact(target.x, target.y - 4, 0xffffff, 1.2);
-    } else {
-      a.cooldown = 0.1;
-      // corre até o alvo
-      a.img.x += Math.cos(ang) * 140 * dt * 3;
-      a.img.y += Math.sin(ang) * 140 * dt * 3;
+      sfx('throw');
+      return;
     }
+    // corpo a corpo: corte em arco à frente, na direção do alvo (fere todos dentro do arco)
+    const r = 44;
+    const cx = b.x;
+    const cy = b.y - 6;
+    const slash = sc.add.image(cx + Math.cos(ang) * r * 0.45, cy + Math.sin(ang) * r * 0.45, 'atlas', frameName('slash'))
+      .setRotation(ang).setScale(r / 28).setBlendMode(Phaser.BlendModes.ADD).setDepth(LAYER.fx);
+    sc.tweens.add({ targets: slash, alpha: 0, scale: (r / 28) * 1.2, duration: 220, onComplete: () => slash.destroy() });
+    sfx(a.hero.weapon === 'axe' ? 'chop' : 'slash');
+    b.vx = Math.cos(ang) * 120;
+    b.vy = Math.sin(ang) * 120;
+    sc.queryEnemies(cx, cy, r + 14, (o) => {
+      const dx = o.x - cx;
+      const dy = o.y - cy;
+      if (!o.active || dx * dx + dy * dy > (r + o.radius) ** 2) return;
+      if (Math.abs(Phaser.Math.Angle.Wrap(Math.atan2(dy, dx) - ang)) > 1) return;
+      sc.hitEnemy(o, dmg * 1.4, 1.2, w.element, true, 0.6);
+    });
   }
 
   // ---------- Chefe surpresa, goblin dourado, meteoros, emboscada ----------

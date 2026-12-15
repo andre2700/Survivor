@@ -46,6 +46,19 @@ export interface PetDef {
 
 const form = (name: string, texture: string, skill: string, move?: string[]): PetForm => ({ name, texture, skill, move });
 
+/**
+ * Como cada linhagem ataca: o jeito (corpo a corpo, à distância ou suporte) e o formato do golpe. A tela de
+ * pets mostra isto; o pet na partida segue o mesmo (systems/petCompanion.ts).
+ */
+export const PET_ATTACK: Record<PetId, { range: string; shape: string }> = {
+  fire: { range: 'À distância', shape: 'bola de fogo em linha reta que explode em área ao acertar' },
+  water: { range: 'À distância', shape: 'jato d\'água em linha: atravessa e empurra todos no caminho' },
+  air: { range: 'À distância', shape: 'lâminas de vento em leque (arco à frente) que empurram' },
+  earth: { range: 'À distância', shape: 'pedra arremessada em arco: cai numa área marcada no chão e atordoa' },
+  light: { range: 'Suporte', shape: 'cura o herói e chama raios de luz do céu no alvo (pontual)' },
+  dark: { range: 'Corpo a corpo', shape: 'avança no alvo e golpeia com garras em arco à frente' },
+};
+
 export const PETS: PetDef[] = [
   {
     id: 'fire', element: 'fire', label: 'Fogo', egg: 'egg_dragon', stages: ['outono', 'dunas', 'vulcao'], flies: true, available: true,
@@ -62,10 +75,10 @@ export const PETS: PetDef[] = [
     id: 'water', element: 'water', label: 'Água', egg: 'egg_turtle', stages: ['pantano'], flies: false, available: true,
     mission: { stat: 'steamIce', target: 500, text: 'Causar 500 reações de Vapor ou Gelo' },
     forms: [
-      form('Gotinha', 'pet_water_1', 'Solta bolhas no inimigo mais perto', ['walk_a', 'windup']),
-      form('Tartaruguinha', 'pet_water_2', 'Bolas de água que encharcam'),
-      form('Casco-Maré', 'pet_water_3', 'Duas bolas de água que espirram em área'),
-      form('Leviatã Coral', 'pet_water_4', 'Bolas de água e a Onda, que atravessa e empurra'),
+      form('Gotinha', 'pet_water_1', 'Jatinho de água no inimigo mais perto', ['walk_a', 'windup']),
+      form('Tartaruguinha', 'pet_water_2', 'Jato de água que atravessa e encharca'),
+      form('Casco-Maré', 'pet_water_3', 'Jato mais longo e largo'),
+      form('Leviatã Coral', 'pet_water_4', 'Jatos fortes e a Onda, que atravessa e empurra'),
       form('Imperador Abissal', 'pet_water_5', 'Tudo isso e, a cada 30 s, o Maremoto: ondas gigantes cruzam a tela'),
     ],
   },
@@ -73,10 +86,10 @@ export const PETS: PetDef[] = [
     id: 'air', element: 'air', label: 'Ar', egg: 'egg_owl', stages: ['pico', 'dunas'], flies: true, available: true,
     mission: { stat: 'pushes', target: 2000, text: 'Empurrar 2.000 inimigos' },
     forms: [
-      form('Penugem', 'pet_air_1', 'Sopros de vento que empurram', ['walk_a', 'windup']),
-      form('Corujinha', 'pet_air_2', 'Lâminas de vento que empurram forte'),
-      form('Gavião-Vento', 'pet_air_3', 'Duas lâminas de vento'),
-      form('Grifo Tempestade', 'pet_air_4', 'Três lâminas e o Tornado, que puxa e fere os inimigos'),
+      form('Penugem', 'pet_air_1', 'Leque de sopros de vento que empurram', ['walk_a', 'windup']),
+      form('Corujinha', 'pet_air_2', 'Leque de lâminas de vento que empurram forte'),
+      form('Gavião-Vento', 'pet_air_3', 'Leque de quatro lâminas de vento'),
+      form('Grifo Tempestade', 'pet_air_4', 'Leque de cinco lâminas e o Tornado, que puxa e fere os inimigos'),
       form('Roc Celeste', 'pet_air_5', 'Tudo isso e, a cada 30 s, o Furacão: um tornado gigante atravessa a tela'),
     ],
   },
@@ -84,7 +97,7 @@ export const PETS: PetDef[] = [
     id: 'earth', element: 'earth', label: 'Terra', egg: 'egg_golem', stages: ['ruinas', 'pico'], flies: false, available: true,
     mission: { stat: 'stuns', target: 300, text: 'Atordoar 300 inimigos' },
     forms: [
-      form('Pedrinha', 'pet_earth_1', 'Atira pedrinhas', ['walk_a', 'windup']),
+      form('Pedrinha', 'pet_earth_1', 'Arremessa pedrinhas em arco, numa área marcada no chão', ['walk_a', 'windup']),
       form('Golenzinho', 'pet_earth_2', 'Pedras em arco que podem atordoar'),
       form('Golem de Pedra', 'pet_earth_3', 'Pedras maiores que atordoam em área'),
       form('Colosso de Cristal', 'pet_earth_4', 'Duas pedras e a Muralha: espinhos de pedra em volta que atordoam'),
@@ -95,10 +108,10 @@ export const PETS: PetDef[] = [
     id: 'light', element: 'light', label: 'Luz', egg: 'egg_fairy', stages: ['clareira', 'cidadela'], flies: true, available: true,
     mission: { stat: 'heal', target: 5000, text: 'Curar 5.000 de vida' },
     forms: [
-      form('Faísca', 'pet_light_1', 'Cura o herói aos poucos e solta faíscas de luz', ['walk_a', 'windup']),
-      form('Fadinha', 'pet_light_2', 'Cura mais e dispara orbes de luz'),
-      form('Fada da Luz', 'pet_light_3', 'Cura mais e dispara dois orbes'),
-      form('Serafina', 'pet_light_4', 'Cura, orbes que explodem em luz e o Escudo de Luz (invulnerável por um instante)'),
+      form('Faísca', 'pet_light_1', 'Cura o herói aos poucos e chama faíscas de luz do céu', ['walk_a', 'windup']),
+      form('Fadinha', 'pet_light_2', 'Cura mais e chama raios de luz no alvo'),
+      form('Fada da Luz', 'pet_light_3', 'Cura mais e chama dois raios de luz'),
+      form('Serafina', 'pet_light_4', 'Cura, pilares de luz que explodem em área e o Escudo de Luz (invulnerável por um instante)'),
       form('Arcanjo Radiante', 'pet_light_5', 'Tudo isso e, a cada 30 s, o Julgamento: raios de luz na tela toda e cura forte'),
     ],
   },
@@ -106,10 +119,10 @@ export const PETS: PetDef[] = [
     id: 'dark', element: 'dark', label: 'Sombra', egg: 'egg_cat', stages: ['sombria'], flies: false, available: true,
     mission: { stat: 'gems', target: 3000, text: 'Coletar 3.000 gemas' },
     forms: [
-      form('Sombrinha', 'pet_dark_1', 'Avança e arranha o inimigo', ['walk_a', 'windup']),
+      form('Sombrinha', 'pet_dark_1', 'Avança e golpeia com garras em arco', ['walk_a', 'windup']),
       form('Gatinho Sombrio', 'pet_dark_2', 'Arranhões mais fortes e puxa as gemas por perto'),
       form('Pantera Noturna', 'pet_dark_3', 'Rouba ouro de cada inimigo que derruba'),
-      form('Lobo Eclipse', 'pet_dark_4', 'Dois arranhões, mais ouro e o Frenesi: arranha vários inimigos em volta'),
+      form('Lobo Eclipse', 'pet_dark_4', 'Garras em arco mais largo, mais ouro e o Frenesi: arranha vários inimigos em volta'),
       form('Senhor do Eclipse', 'pet_dark_5', 'Tudo isso e, a cada 30 s, o Eclipse: a tela escurece e os inimigos sofrem'),
     ],
   },

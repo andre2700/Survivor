@@ -51,6 +51,8 @@ export class Enemy extends Phaser.GameObjects.Image {
   orbHitAt = -99;
   auraHitAt = -99;
   phase = 0;
+  /** distância andada (o passo da animação acompanha o deslocamento) */
+  walkDist = 0;
   /** escala sem a animação de andar */
   baseScale = 1;
   /** quadro de animação atual */
@@ -107,6 +109,7 @@ export class Enemy extends Phaser.GameObjects.Image {
     this.baseTint = 0;
     this.orbHitAt = this.auraHitAt = -99;
     this.phase = Math.random() * Math.PI * 2;
+    this.walkDist = 0;
     const scale = def.scale * (elite ? 1.6 : 1);
     this.radius = def.radius * scale;
     this.baseScale = scale;

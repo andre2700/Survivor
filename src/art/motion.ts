@@ -112,3 +112,12 @@ export function walkPose(kind: string, t: number, moving = true): Pose {
   pose.rot = Math.sin(t * g.fps * Math.PI * 0.5) * g.tilt;
   return pose;
 }
+
+/**
+ * Passo do herói pelo deslocamento: o ciclo de 4 quadros (passo, passagem, passo, passagem) cobre dois
+ * passos, e cada passo tem o comprimento da abertura das pernas no quadro de passo. Com walkPose(t) a
+ * 10 quadros/s, t = distância / (abertura × 5) faz cada quadro trocar a cada meio passo andado: os pés
+ * acompanham o chão em qualquer velocidade (com bônus de velocidade ou lento na lama).
+ */
+const HERO_LEGS: Record<string, number> = { hero_knight: 24, hero_mage: 22, hero_ranger: 23, hero_barbarian: 28 };
+export const heroStride = (texture: string) => (HERO_LEGS[texture] ?? 24) * 5;

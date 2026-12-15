@@ -5,7 +5,7 @@ import { CRYSTAL_CHANCE, CRYSTAL_TIER, SHARD_CHANCE, SHARD_TIER, TRIAL_TIER, egg
 import { PetCompanion } from '../systems/petCompanion';
 import { activePet, addEgg, addPetXp, atCap, canEvolve, incubate } from '../systems/pets';
 import { VIEW } from '../ui/view';
-import { walkPose } from '../art/motion';
+import { heroStride, walkPose } from '../art/motion';
 import { ElementSystem } from '../systems/elements';
 import { dev, runDuration, waveClock } from '../systems/dev';
 import { REACTIONS } from '../data/elements';
@@ -93,7 +93,7 @@ const BOSS_FLASH = { every: 0.9 };
 const MAX_CORPSES = 60;
 
 /** Animação de ataque do herói (s): preparar, golpe e acompanhamento. */
-const ATTACK_ANIM = { windup: 0.06, strike: 0.1, follow: 0.12 };
+const ATTACK_ANIM = { windup: 0.08, strike: 0.1, follow: 0.14 };
 
 export interface RunResult {
   victory: boolean;
@@ -183,6 +183,10 @@ export class GameScene extends Phaser.Scene {
   invulnUntil = 0;
   private attackUntil = 0;
   private attackAt = 0;
+  /** distância andada pelo herói (o passo da animação acompanha o deslocamento) */
+  private walked = 0;
+  /** o golpe começou com o herói parado (mostra os quadros de ataque) ou andando (só o balanço do corpo) */
+  private attackStill = false;
   private hurtUntil = 0;
   private playerFrame = 0;
   private playerSlots: Slots = {};
@@ -365,6 +369,7 @@ export class GameScene extends Phaser.Scene {
     this.pendingLevels = 0;
     this.invulnUntil = 0;
     this.attackUntil = 0;
+    this.walked = 0;
     this.hurtUntil = 0;
     this.playerFrame = 0;
     this.spawnAcc = 0;
@@ -716,6 +721,14 @@ export class GameScene extends Phaser.Scene {
     if (this.elapsed < this.attackUntil) return;
     this.attackAt = this.elapsed;
     this.attackUntil = this.elapsed + ATTACK_ANIM.windup + ATTACK_ANIM.strike + ATTACK_ANIM.follow;
+    // parado: golpeia de frente para o inimigo mais perto (com os quadros de ataque); andando, segue
+    // correndo e o golpe vira um balanço do corpo (os quadros de ataque têm os pés plantados e o herói
+    // pareceria deslizar pelo chão)
+    this.attackStill = Math.hypot(this.slide.x, this.slide.y) < 8;
+    if (this.attackStill) {
+      const foe = this.nearestEnemies(this.player.x, this.player.y, 1, 180)[0];
+      if (foe && Math.abs(foe.x - this.player.x) > 4) this.player.setFlipX(foe.x < this.player.x);
+    }
   }
 
   private updatePlayer() {
@@ -747,14 +760,31 @@ export class GameScene extends Phaser.Scene {
     }
     this.player.x += this.slide.x * dt;
     this.player.y += this.slide.y * dt;
-    const moving = len > 0.1;
-    if (moving) {
+    // o passo segue a distância andada (escorregando no gelo sem mexer o joystick, as pernas acompanham)
+    const speedNow = Math.hypot(this.slide.x, this.slide.y);
+    this.walked += speedNow * dt;
+    const moving = speedNow > 5;
+    if (len > 0.1) {
       this.facing.set(x, y).normalize();
-      if (Math.abs(x) > 0.1) this.player.setFlipX(x < 0);
+      if (Math.abs(x) > 0.1 && !(this.attackStill && this.elapsed < this.attackUntil)) this.player.setFlipX(x < 0);
     }
-    const pose = walkPose('hero', this.elapsed, moving);
-    this.setPlayerSlot(this.elapsed < this.hurtUntil ? 'hurt' : this.elapsed < this.attackUntil ? this.attackSlot() : pose.slot);
-    this.player.setScale(pose.sx, pose.sy).setRotation(this.player.flipX ? -pose.rot : pose.rot);
+    const pose = walkPose('hero', this.walked / heroStride(this.char.texture), moving);
+    const attacking = this.elapsed < this.attackUntil;
+    // começou a andar no meio de um golpe parado: larga o golpe e corre
+    if (attacking && this.attackStill && moving) this.attackStill = false;
+    this.setPlayerSlot(this.elapsed < this.hurtUntil ? 'hurt' : attacking && this.attackStill ? this.attackSlot() : pose.slot);
+    let rot = this.player.flipX ? -pose.rot : pose.rot;
+    let sx = pose.sx;
+    let sy = pose.sy;
+    if (attacking && !this.attackStill) {
+      // golpe andando: o corpo dá um tranco para a frente e volta (sem trocar as pernas)
+      const k = (this.elapsed - this.attackAt) / (this.attackUntil - this.attackAt);
+      const swing = Math.sin(Math.min(1, k) * Math.PI);
+      rot += (this.player.flipX ? -1 : 1) * swing * 0.14;
+      sx *= 1 + swing * 0.06;
+      sy *= 1 - swing * 0.04;
+    }
+    this.player.setScale(sx, sy).setRotation(rot);
     this.player.setDepth(this.player.y);
     const blinking = this.elapsed < this.invulnUntil;
     this.player.setAlpha(blinking && Math.floor(this.elapsed * 20) % 2 === 0 ? 0.4 : 1);
@@ -1077,7 +1107,10 @@ export class GameScene extends Phaser.Scene {
       // aparece aos poucos (os ecos do passado ficam meio transparentes)
       const alpha = e.tag === 'echo' ? 0.85 : 1;
       if (e.alpha < alpha) e.alpha = Math.min(alpha, e.alpha + dt * 3);
-      const pose = walkPose(e.def.kind, t + e.phase, slow > 0 && (vx !== 0 || vy !== 0));
+      // o passo acompanha o deslocamento: na velocidade normal, o ritmo de sempre; lento (lama, gelo,
+      // congelado) ou acelerado, as pernas acompanham
+      e.walkDist += Math.hypot(vx, vy) * dt;
+      const pose = walkPose(e.def.kind, e.walkDist / (e.def.speed || 40) + e.phase, slow > 0 && (vx !== 0 || vy !== 0));
       // colado no herói, mostra o quadro de ataque (mordida, golpe); quem não tem, segue andando
       // o verme enterrado aparece como o monte de areia (quadro de se enterrar)
       const slot = e.burrowed ? 'windup' : e.attackPhase !== 'walk' ? e.attackPhase : t < e.hurtUntil ? 'hurt' : fight || (slow > 0 && d < e.radius + 14) ? 'attack' : pose.slot;

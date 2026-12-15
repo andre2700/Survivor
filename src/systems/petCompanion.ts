@@ -11,6 +11,8 @@ import type { Enemy } from '../entities';
 import { LAYER, type GameScene } from '../scenes/GameScene';
 import type { PetState } from './pets';
 import { sfx } from './sfx';
+import { CompanionBrain, type CompanionStyle } from './companion';
+import { warnCircle } from './telegraph';
 
 /** Tiro básico por estágio: intervalo (s), quantos por vez, dano, tamanho e raio da área (0 = só o alvo). */
 interface Shot { every: number; count: number; damage: number; size: number; aoe: number }
@@ -36,7 +38,18 @@ const ULT_NAME: Record<PetDef['id'], string> = { fire: 'CHUVA SOLAR!', water: 'M
 const SPECIAL = { every: 8, damage: 3 };
 /** Golpe do Supremo. */
 const ULT = { every: 30, first: 12, damage: 9 };
-const RANGE = 200;
+/**
+ * Jeito de cada linhagem andar e atacar (ver PET_ATTACK em data/pets.ts): a Sombra luta corpo a corpo; as
+ * outras atacam de longe, cada uma até o seu alcance. Voadores atravessam muros.
+ */
+const STYLE: Record<PetDef['id'], Omit<CompanionStyle, 'flies'>> = {
+  fire: { melee: false, reach: 150, speed: 1.15 },
+  water: { melee: false, reach: 125, speed: 1.1 },
+  air: { melee: false, reach: 120, speed: 1.25 },
+  earth: { melee: false, reach: 150, speed: 1.05 },
+  light: { melee: false, reach: 160, speed: 1.15 },
+  dark: { melee: true, reach: 18, speed: 1.35 },
+};
 /** Preparar e atacar (s): o pet mostra os quadros antes e durante o golpe. */
 const WINDUP = 0.22;
 const STRIKE = 0.28;
@@ -61,8 +74,8 @@ export class PetCompanion {
   /** ataque em andamento: até quando mostra preparar e atacar */
   private windupUntil = 0;
   private strikeUntil = 0;
-  /** Sombra: avanço até o alvo (posição e até quando) */
-  private dash: { x: number; y: number; until: number } | null = null;
+  /** movimento solto em volta do herói, atrás dos inimigos perto dele */
+  private brain: CompanionBrain;
   /** inimigos derrotados pelo pet nesta partida (requisito de evolução) */
   kills = 0;
   /** contadores das missões feitos pelo próprio pet (empurrões, atordoados, cura) */
@@ -77,6 +90,7 @@ export class PetCompanion {
     this.plus = state.plus;
     const p = sc.player;
     this.img = sc.add.image(p.x - 20, p.y, 'atlas', frameName(this.form.texture)).setOrigin(0.5, 0.95);
+    this.brain = new CompanionBrain(sc, p.x - 20, p.y, { ...STYLE[id], flies: this.def.flies });
     this.shadow = sc.add.image(this.img.x, this.img.y, 'atlas', frameName('shadow')).setAlpha(0.45);
     if (this.stage >= 3) {
       this.aura = sc.add.image(0, 0, 'atlas', frameName('glow')).setTint(COLOR[this.def.id]).setBlendMode(Phaser.BlendModes.ADD).setDepth(LAYER.groundFx);
@@ -144,34 +158,30 @@ export class PetCompanion {
     const sc = this.sc;
     const p = sc.player;
     const t = sc.elapsed;
-    // fica um pouco atrás e acima do herói, do lado oposto ao que ele olha (a Sombra avança no alvo)
-    const side = p.flipX ? 1 : -1;
-    let tx = p.x + side * (14 + this.lw * 0.5);
-    let ty = p.y - 4;
-    let k = Math.min(1, dt * 5);
-    if (this.dash && t < this.dash.until) {
-      tx = this.dash.x;
-      ty = this.dash.y;
-      k = Math.min(1, dt * 18);
-    }
-    this.img.x += (tx - this.img.x) * k;
-    this.img.y += (ty - this.img.y) * k;
-    // quadro: preparar, atacar ou o ciclo de movimento
+    // anda solto em volta do herói e vai atrás dos inimigos perto dele; para no lugar para preparar o golpe
+    const b = this.brain;
+    b.update(dt, t < this.windupUntil || (this.def.id === 'dark' && t < this.strikeUntil));
+    this.img.setPosition(b.x, b.y);
+    // quadro: preparar, atacar ou o ciclo de movimento (andando: o passo acompanha o deslocamento)
     const move = this.form.move ?? ['walk_a', 'walk_b'];
+    const moving = b.speed > 6;
     if (t < this.windupUntil) this.setSlot('windup');
     else if (t < this.strikeUntil) this.setSlot('attack');
-    else this.setSlot(move[Math.floor(t * (this.def.flies ? 6 : 5)) % move.length]);
+    else if (this.def.flies) this.setSlot(move[Math.floor(t * 6) % move.length]);
+    else this.setSlot(moving ? move[Math.floor(b.walked / (6 + this.lw * 0.18)) % move.length] : move[0]);
     if (this.def.flies) {
       this.img.setOrigin(0.5, 1.22 + Math.sin(t * 3) * 0.05);
-      this.img.setScale(1);
+      // inclina na direção em que voa
+      this.img.setScale(1).setRotation(Phaser.Math.Clamp(b.vx / 600, -0.12, 0.12));
     } else {
-      const hop = Math.abs(Math.sin(t * 7));
+      // pulinhos só andando, no ritmo do passo
+      const hop = moving ? Math.abs(Math.sin(b.walked * 0.18)) * Math.min(1, b.speed / 50) : 0;
       this.img.setOrigin(0.5, 0.95 + hop * (this.stage < 2 ? 0.15 : 0.04));
-      this.img.setScale(1 + (1 - hop) * 0.04, 1 - (1 - hop) * 0.04);
+      this.img.setScale(1 + (1 - hop) * 0.04 * (moving ? 1 : 0), 1 - (1 - hop) * 0.04 * (moving ? 1 : 0)).setRotation(0);
     }
-    // olha para o alvo, senão para onde o herói olha
-    const target = sc.nearestEnemies(this.img.x, this.img.y, 1, RANGE)[0];
-    this.img.setFlipX(target ? target.x < this.img.x : p.flipX);
+    // olha para o alvo; sem alvo, para onde anda (ou para onde o herói olha)
+    const target = b.target;
+    this.img.setFlipX(target ? target.x < this.img.x : moving && Math.abs(b.vx) > 4 ? b.vx < 0 : p.flipX);
     this.img.setDepth(this.img.y + 0.5);
     const w = this.lw / 46;
     this.shadow.setPosition(this.img.x, this.img.y).setScale(w * (this.def.flies ? 0.7 : 0.9), w * 0.45).setDepth(LAYER.groundFx);
@@ -222,27 +232,70 @@ export class PetCompanion {
     }
     if (t < this.nextShot) return;
     const cfg = KIT[this.def.id][this.stage];
-    const targets = sc.nearestEnemies(this.img.x, this.img.y, cfg.count, this.def.id === 'dark' ? 120 : RANGE);
-    if (!targets.length) {
-      this.nextShot = t + 0.25;
+    // só ataca o alvo ao alcance (o corpo a corpo encostado; os outros dentro do alcance do tiro)
+    const main = this.brain.target;
+    if (!main?.active || !this.brain.inReach(main, this.def.id === 'dark' ? 8 : 0)) {
+      this.nextShot = t + 0.15;
       return;
     }
     this.nextShot = t + cfg.every;
-    if (this.def.id === 'dark') {
-      // avança no alvo e arranha
-      const e = targets[0];
-      this.dash = { x: e.x - (e.x > this.img.x ? 12 : -12), y: e.y, until: t + WINDUP + STRIKE + 0.1 };
-      this.attack(t, () => targets.forEach((foe, i) => sc.time.delayedCall(i * 140, () => this.claw(foe, this.dmg(cfg.damage), cfg))));
-      return;
-    }
+    const reach = STYLE[this.def.id].reach + 20;
+    const others = sc.nearestEnemies(main.x, main.y, cfg.count + 1, 90).filter((e) => e !== main && Math.hypot(e.x - this.img.x, e.y - this.img.y) <= reach);
+    const targets = [main, ...others].slice(0, cfg.count);
     const d = this.dmg(cfg.damage);
-    this.attack(t, () => targets.forEach((e, i) => sc.time.delayedCall(i * 90, () => {
-      // Adulto e Supremo: versões grandes do ataque
-      if (this.def.id === 'light' && this.stage >= 3) this.pillar(e.x, e.y, cfg.aoe, d);
-      else if (this.def.id === 'water' && this.stage === 4) this.beam(e, d, cfg.aoe);
-      else if (this.def.id === 'air' && this.stage >= 3) this.blade(e, d, cfg);
-      else this.shoot(e, d, cfg);
-    })));
+    switch (this.def.id) {
+      case 'dark':
+        // corpo a corpo: um passo à frente e garras em arco na direção do alvo (golpes extras seguidos)
+        return this.attack(t, () => {
+          const a = Math.atan2(main.y - this.img.y, main.x - this.img.x);
+          this.brain.vx = Math.cos(a) * 160;
+          this.brain.vy = Math.sin(a) * 160;
+          for (let i = 0; i < cfg.count; i++) sc.time.delayedCall(i * 140, () => this.arcClaw(a + (i % 2 ? 0.35 : -0.35) * Math.min(1, i), d, cfg));
+        });
+      case 'water':
+        // jato em linha que atravessa (no Supremo, longo e largo)
+        return this.attack(t, () => targets.forEach((e, i) => sc.time.delayedCall(i * 110, () => {
+          if (this.stage === 4) this.beam(e, d, cfg.aoe, 280);
+          else this.beam(e, d, 5 + cfg.size * 5, STYLE.water.reach + 30 + this.stage * 15);
+        })));
+      case 'air': {
+        // leque de lâminas: o número de tiros vira lâminas abertas em arco na direção do alvo
+        const n = cfg.count + 2;
+        const a0 = Math.atan2(main.y - this.img.y, main.x - this.img.x);
+        return this.attack(t, () => {
+          for (let i = 0; i < n; i++) this.blade(a0 + (i - (n - 1) / 2) * (0.85 / Math.max(1, n - 1)), d, cfg, 170 + this.stage * 20, this.stage === 4 && i === (n - 1) / 2);
+        });
+      }
+      case 'light':
+        // raio de luz do céu no alvo (pontual, área pequena que cresce com o estágio)
+        return this.attack(t, () => targets.forEach((e, i) => sc.time.delayedCall(i * 90, () => this.pillar(e.x, e.y, Math.max(cfg.aoe, 16 + this.stage * 6), d))));
+      default:
+        // Fogo: bola em linha reta que explode em área; Terra: pedra em arco numa área marcada no chão
+        return this.attack(t, () => targets.forEach((e, i) => sc.time.delayedCall(i * 90, () => this.shoot(e, d, { ...cfg, aoe: Math.max(cfg.aoe, this.def.id === 'earth' ? 18 : 14) }))));
+    }
+  }
+
+  /** Sombra: garras em arco à frente (cone de 100°), ferindo todos dentro. */
+  private arcClaw(a: number, d: number, cfg: Shot) {
+    const sc = this.sc;
+    if (!this.img.active) return;
+    const r = 26 + cfg.size * 10;
+    const cx = this.img.x;
+    const cy = this.img.y - 6;
+    // o arco do golpe: um corte em meia-lua e as marcas das garras na ponta
+    const slash = sc.add.image(cx + Math.cos(a) * r * 0.5, cy + Math.sin(a) * r * 0.5, 'atlas', frameName('slash')).setRotation(a)
+      .setScale(r / 30).setTint(0xb080ff).setBlendMode(Phaser.BlendModes.ADD).setDepth(LAYER.fx);
+    sc.tweens.add({ targets: slash, alpha: 0, scale: (r / 30) * 1.25, duration: 220, onComplete: () => slash.destroy() });
+    const claw = sc.add.image(cx + Math.cos(a) * r * 0.8, cy + Math.sin(a) * r * 0.8, 'atlas', frameName('fx_shadow_claw')).setScale(cfg.size).setDepth(LAYER.fx).setFlipX(Math.cos(a) < 0);
+    sc.tweens.add({ targets: claw, alpha: 0, scale: cfg.size * 1.3, duration: 260, onComplete: () => claw.destroy() });
+    sfx('slash');
+    sc.queryEnemies(cx, cy, r + 12, (e) => {
+      const dx = e.x - cx;
+      const dy = e.y - cy;
+      if (dx * dx + dy * dy > (r + e.radius) ** 2) return;
+      if (Math.abs(Phaser.Math.Angle.Wrap(Math.atan2(dy, dx) - a)) > 0.9) return;
+      this.hit(e, d, 0.4, 0.35);
+    });
   }
 
   /** Luz: pilar de luz cai do céu sobre o alvo e explode em área. */
@@ -260,11 +313,10 @@ export class PetCompanion {
   }
 
   /** Água (Supremo): jato d'água em linha que atravessa todos até o fim da mira. */
-  private beam(e: Enemy, d: number, half: number) {
+  private beam(e: Enemy, d: number, half: number, len = 280) {
     const sc = this.sc;
     const m = this.mouth();
     const a = Math.atan2(e.y - m.y, e.x - m.x);
-    const len = 280;
     const ex = m.x + Math.cos(a) * len;
     const ey = m.y + Math.sin(a) * len;
     const g = sc.add.graphics().setDepth(LAYER.fx).setBlendMode(Phaser.BlendModes.ADD);
@@ -279,7 +331,7 @@ export class PetCompanion {
       },
       onComplete: () => g.destroy(),
     });
-    for (let i = 1; i <= 4; i++) sc.impact(m.x + Math.cos(a) * len * (i / 4), m.y + Math.sin(a) * len * (i / 4), 0x8fd8ff, 0.8);
+    for (let i = 1; i <= 4; i++) sc.impact(m.x + Math.cos(a) * len * (i / 4), m.y + Math.sin(a) * len * (i / 4), 0x8fd8ff, 0.4 + half / 20);
     sfx('splash');
     const nx = Math.cos(a);
     const ny = Math.sin(a);
@@ -293,12 +345,9 @@ export class PetCompanion {
   }
 
   /** Ar (Adulto em diante): lâmina que atravessa a fila de inimigos; no Supremo, um mini-tornado que puxa. */
-  private blade(e: Enemy, d: number, cfg: Shot) {
+  private blade(a: number, d: number, cfg: Shot, len = 300, tornado = false) {
     const sc = this.sc;
     const m = this.mouth();
-    const a = Math.atan2(e.y - m.y, e.x - m.x);
-    const len = 300;
-    const tornado = this.stage === 4;
     const key = tornado ? 'fx_tornado' : 'fx_wind_blade';
     const img = sc.add.image(m.x, m.y, 'atlas', frameName(key)).setDepth(LAYER.fx)
       .setScale(tornado ? 0.55 : cfg.size).setRotation(tornado ? 0 : a).setOrigin(0.5, tornado ? 0.8 : 0.5);
@@ -348,6 +397,8 @@ export class PetCompanion {
     const dist = Math.hypot(ex - m.x, ey - m.y);
     const dur = Math.max(140, (dist / (id === 'earth' ? 240 : 300)) * 1000);
     const t0 = sc.elapsed;
+    // pedra em arco: o lugar da queda fica marcado no chão durante o voo
+    if (id === 'earth') warnCircle(sc, ex, ey + 6, cfg.aoe, COLOR.earth, dur / 1000);
     sfx(id === 'water' ? 'splash' : 'whoosh');
     sc.tweens.addCounter({
       from: 0, to: 1, duration: dur,

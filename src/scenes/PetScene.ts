@@ -2,8 +2,7 @@ import Phaser from 'phaser';
 import { frameHd, slotsOf } from '../art/textures';
 import { formatNumber } from '../core/format';
 import {
-  MAX_EGGS, MAX_HEARTS, PETS, STAGE_CAP, STAGE_NAMES, eggName, feedCost, nextRequirements, stageLabel, feedXp, getPet, hearts, petXpToNext, type PetDef, type PetId,
-} from '../data/pets';
+  MAX_EGGS, MAX_HEARTS, PETS, STAGE_CAP, STAGE_NAMES, eggName, feedCost, nextRequirements, stageLabel, feedXp, getPet, hearts, petXpToNext, type PetDef, type PetId, PET_ATTACK } from '../data/pets';
 import { atCap, canEvolve, eggReady, evolve, feed, hatch, reqProgress, type Egg } from '../systems/pets';
 import { loadSave, writeSave, type SaveData } from '../systems/save';
 import { getPref, nextPref } from '../ui/prefs';
@@ -175,10 +174,13 @@ export class PetScene extends Phaser.Scene {
       text(this, x, ey + 30, label, 9, i === st.stage ? '#ffd86a' : i < st.stage ? '#c8cce0' : '#6a6c7a', { bold: i === st.stage });
       if (i < 4) text(this, x + step / 2, ey, '›', 16, '#6a6c7a', { bold: true });
     }
-    text(this, cx, top + 200, f.skill, 11, '#ffe9a0', { wrap: w - 30 });
+    text(this, cx, top + 196, f.skill, 11, '#ffe9a0', { wrap: w - 30 });
+    // jeito de atacar da linhagem: corpo a corpo, à distância ou suporte, e o formato do golpe
+    const atk = PET_ATTACK[p.id];
+    text(this, cx, top + 214, `${atk.range}: ${atk.shape}`, 9, '#b8d8ff', { wrap: w - 30 });
 
     // requisitos da próxima evolução
-    let ry = top + 226;
+    let ry = top + 232;
     const reqs = nextRequirements(p, st.stage, st.plus);
     {
       const next = st.stage < 4 ? `PARA EVOLUIR PARA ${STAGE_NAMES[st.stage + 1].toUpperCase()}` : `PARA ASCENDER A SUPREMO+${st.plus + 1} (+25% DE FORÇA)`;
