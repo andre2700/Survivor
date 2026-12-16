@@ -152,7 +152,10 @@ export class MenuScene extends Phaser.Scene {
     const refresh = () => {
       const c = CHARACTERS[this.index];
       const unlocked = save.unlocked.includes(c.id);
-      hero.setTexture(`portrait_${c.texture}`).setTint(unlocked ? 0xffffff : 0x2a2c3a);
+      // herói bloqueado: silhueta toda preta (suspense)
+      hero.setTexture(`portrait_${c.texture}`);
+      if (unlocked) hero.clearTint();
+      else hero.setTintFill(0x050409);
       name.setText(unlocked ? c.name : `${c.name} · bloqueado`);
       desc.setText(c.description);
       weaponIcon.setTexture(WEAPONS[c.weapon].icon);

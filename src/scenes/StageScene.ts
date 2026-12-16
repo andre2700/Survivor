@@ -166,6 +166,18 @@ export class StageScene extends Phaser.Scene {
         const ang = rnd() * Math.PI * 2;
         this.walkers.push({ img, kind: def.kind, texture: def.texture, slots: slotsOf(def.texture), vx: Math.cos(ang) * 14, vy: Math.sin(ang) * 9, phase: k });
       });
+      // os chefes já enfrentados (ou vencidos, em saves antigos) andam por ali também, maiores e mais devagar
+      const best = Math.max(0, ...(save.tiers[st.id] ?? []).map((p) => p?.bosses ?? 0));
+      const seen = save.bossesSeen?.[st.id] ?? [];
+      st.bosses.filter((id, k) => seen.includes(id) || k < best).forEach((id, k) => {
+        const def = ENEMIES[id];
+        const x = a.x + 50 + rnd() * (a.width - 100);
+        const y = 150 + rnd() * (a.height - 200);
+        const img = this.add$(this.add.image(x, y, 'atlas', frameName(def.texture, 0)).setOrigin(0.5, 0.8).setDepth(y));
+        fit(img, 84, 84);
+        const ang = rnd() * Math.PI * 2;
+        this.walkers.push({ img, kind: def.kind, texture: def.texture, slots: slotsOf(def.texture), vx: Math.cos(ang) * 8, vy: Math.sin(ang) * 5, phase: 10 + k });
+      });
       if (st.hazard === 'dark' || st.hazard === 'fog') {
         const veil = this.add$(this.add.graphics().setDepth(5000));
         veil.fillStyle(st.hazard === 'dark' ? 0x080614 : 0xd6e6dc, st.hazard === 'dark' ? 0.35 : 0.18).fillRect(left, 0, W, height);

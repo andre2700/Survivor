@@ -6,6 +6,7 @@ import { addItems, nextUid } from '../systems/inventory';
 import { WEAPONS, WEAPON_IDS } from '../data/weapons';
 import { INFINITE_GOLD, RUN_OPTIONS, SPEED_OPTIONS, cycle, dev, setDev } from '../systems/dev';
 import { defaultSave, loadSave, writeSave } from '../systems/save';
+import { STAGES } from '../data/stages';
 import { daily } from '../systems/progress';
 import { dailyFor } from '../data/missions';
 import { sfx } from '../systems/sfx';
@@ -53,6 +54,9 @@ export class DevScene extends Phaser.Scene {
 
     // ---------- Configurações (valem também para as próximas partidas) ----------
     sections.push({ id: 'config', title: 'Configurações', cols: 1, items: [
+      // libera de verdade no save (como se tivesse vencido o chefe final de cada fase)
+      ['Liberar todas as fases', () => unlockStages(1)],
+      ['Liberar todas as fases e dificuldades', () => unlockStages(5)],
       [`Moedas infinitas: ${yes(dev.infiniteGold)}`, () => {
         const save = loadSave();
         if (!dev.infiniteGold) {
@@ -68,7 +72,7 @@ export class DevScene extends Phaser.Scene {
       [`Partida: ${dev.runMinutes} min`, () => setDev({ runMinutes: cycle(RUN_OPTIONS, dev.runMinutes) })],
       [`Herói imortal: ${yes(dev.heroImmortal)}`, () => setDev({ heroImmortal: !dev.heroImmortal })],
       [`Inimigos imortais: ${yes(dev.enemiesImmortal)}`, () => setDev({ enemiesImmortal: !dev.enemiesImmortal })],
-      [`Todas as fases: ${yes(dev.allStages)}`, () => setDev({ allStages: !dev.allStages })],
+      [`Ver todas as fases (sem salvar): ${yes(dev.allStages)}`, () => setDev({ allStages: !dev.allStages })],
       [`Velocidade: ${dev.speed}×`, () => {
         setDev({ speed: cycle(SPEED_OPTIONS, dev.speed) });
         if (inRun) game.applyDevSpeed();
@@ -275,6 +279,19 @@ export class DevScene extends Phaser.Scene {
       this.scene.resume(this.from);
     }, { width: 200, height: 40, size: 15, variant: 'primary' });
   }
+}
+
+/** Marca o chefe final vencido em cada fase, nas `tiers` primeiras dificuldades (libera a fase seguinte e a dificuldade seguinte). */
+function unlockStages(tiers: number) {
+  const save = loadSave();
+  for (const st of STAGES) {
+    const list = (save.tiers[st.id] ??= []);
+    for (let t = 0; t < tiers; t++) {
+      const cur = list[t] ?? { stars: [false, false, false], bosses: 0 };
+      list[t] = { stars: [true, cur.stars[1], cur.stars[2]], bosses: 3 };
+    }
+  }
+  writeSave(save);
 }
 
 const OPEN_KEY = 'survivor-dev-open';

@@ -304,3 +304,11 @@ Por fase: Clareira e Outono (espinhos, placas, emboscada, poço/anel), Pântano 
 - **Ataque de cada linhagem de pet** (`PET_ATTACK` em `src/data/pets.ts`, mostrado na tela de pets): Fogo à distância (bola em linha reta que explode em área), Água à distância (jato em linha que atravessa e empurra), Ar à distância (leque de lâminas em arco), Terra à distância (pedra em arco com a área da queda marcada no chão; atordoa), Luz suporte (cura e raio de luz do céu no alvo), Sombra corpo a corpo (avança e golpeia com garras em arco à frente). O pet para no lugar para preparar o golpe e só ataca o alvo ao alcance.
 - **Aliado resgatado:** cavaleiro e bárbaro lutam corpo a corpo (corte em arco na direção do alvo, com os quadros de ataque do herói); maga e caçadora atacam de longe (leque de projéteis).
 `node scripts/motion-audit.mjs <pasta> [herói]` tira a tira de quadros do herói andando, os 6 pets atacando e o aliado lutando.
+
+**Ajustes de 16/12/2026:**
+- **DEV:** "Liberar todas as fases" e "Liberar todas as fases e dificuldades" no topo das Configurações (gravam no save como se o chefe final de cada fase tivesse sido vencido); o antigo "Todas as fases" virou "Ver todas as fases (sem salvar)".
+- **Chefes na seleção de fases:** o save guarda os chefes de cada fase já enfrentados (`bossesSeen`, gravado quando o chefe aparece, mesmo perdendo; saves antigos contam os já vencidos). Eles andam pelo cenário da página da fase, maiores e mais devagar que as criaturas.
+- **Raio de Luz:** a saída do feixe nasce fina num ponto de luz e abre em cone até a largura cheia, e as pontas são arredondadas (antes a linha grossa começava com uma quina reta, um quadrado perto do herói).
+- **Herói "tremendo" andando:** a câmera seguia com atraso por quadro (lerp) e arredondava para o pixel, enquanto o herói anda pelo tempo; com quadros de duração variável a distância herói-câmera oscilava (medido: ~1,2 px de vaivém por quadro). Agora a câmera fica presa no herói, sem arredondar (medido: 0), e o herói anda com o tempo suavizado do quadro.
+- **Heróis bloqueados** aparecem no menu como silhueta toda preta.
+- **Pets maiores na partida** (×1,45 no Bebê até ×1,05 no Supremo, que já tem porte de chefe) e com espaço pessoal: passeiam mais longe do herói conforme o tamanho e saem de perto quando ficam em cima dele.

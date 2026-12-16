@@ -183,6 +183,8 @@ export class GameScene extends Phaser.Scene {
   invulnUntil = 0;
   private attackUntil = 0;
   private attackAt = 0;
+  /** tempo do quadro atual (s, suavizado, sem a velocidade do DEV) */
+  private frameDt = 1 / 60;
   /** distância andada pelo herói (o passo da animação acompanha o deslocamento) */
   private walked = 0;
   /** o golpe começou com o herói parado (mostra os quadros de ataque) ou andando (só o balanço do corpo) */
@@ -527,10 +529,13 @@ export class GameScene extends Phaser.Scene {
     this.applyDevSpeed();
 
     this.cameras.main.setZoom(VIEW.zoom * WORLD_ZOOM * this.userZoom);
-    this.cameras.main.startFollow(this.player, true, 0.18, 0.18);
+    // câmera presa no herói, sem arredondar para o pixel. Antes ela seguia com atraso (lerp por quadro) e
+    // arredondando: como o herói anda pelo tempo e o atraso é por quadro, com quadros de duração variável
+    // (celulares de 60/120 Hz, quedas de quadro) a distância herói-câmera oscilava e ele tremia
+    this.cameras.main.startFollow(this.player, false, 1, 1);
     this.cameras.main.setBackgroundColor(this.stage.tint.sky);
     this.ground.setTint(this.stage.tint.ground);
-    this.cameras.main.setRoundPixels(true);
+    this.cameras.main.setRoundPixels(false);
     this.updateDecor();
     // primeiros inimigos: os da primeira onda da fase
     const first = this.stage.waves[0].pool;
@@ -655,6 +660,8 @@ export class GameScene extends Phaser.Scene {
   update(_time: number, deltaMs: number) {
     if (this.state !== 'playing') return;
     const dt = (Math.min(deltaMs, 50) / 1000) * dev.speed;
+    // passo do herói: o mesmo tempo suavizado do quadro (o atraso cru variava e o herói andava aos trancos)
+    this.frameDt = Math.min(deltaMs, 50) / 1000;
     const prev = this.elapsed;
     this.elapsed += dt;
     this.frame++;
@@ -748,7 +755,7 @@ export class GameScene extends Phaser.Scene {
     const inMud = this.mud.find((m) => ((this.player.x - m.x) / (m.displayWidth * 0.45)) ** 2 + ((this.player.y - m.y) / (m.displayHeight * 0.4)) ** 2 < 1);
     const webbed = this.elapsed < this.webUntil ? WEB.speed : 1;
     const speed = moveSpeed(this.stats) * (inMud ? (inMud.getData('mud') as number) : 1) * webbed * this.weatherHero;
-    const dt = Math.min(this.game.loop.delta, 50) / 1000;
+    const dt = this.frameDt;
     // placa de gelo: o herói escorrega (a velocidade muda devagar, ele demora a virar e a frear)
     const onIce = this.ice.some((m) => ((this.player.x - m.x) / (m.displayWidth * 0.45)) ** 2 + ((this.player.y - m.y) / (m.displayHeight * 0.4)) ** 2 < 1);
     if (onIce) {
@@ -1409,6 +1416,13 @@ export class GameScene extends Phaser.Scene {
       e.hp = e.maxHp;
       this.bossAI.start(e);
       this.mainBosses.push(e);
+      // primeiro encontro com este chefe: passa a andar pela seleção de fases
+      const save = loadSave();
+      const seen = ((save.bossesSeen ??= {})[this.stage.id] ??= []);
+      if (!seen.includes(def.id)) {
+        seen.push(def.id);
+        writeSave(save);
+      }
       setBattleMusic(true);
       this.boss = this.mainBosses[0];
     }

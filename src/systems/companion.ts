@@ -18,6 +18,8 @@ export interface CompanionStyle {
   speed: number;
   /** voa: atravessa muros */
   flies?: boolean;
+  /** espaço pessoal (px): metade do tamanho na tela; o companheiro grande fica mais longe do herói */
+  room?: number;
 }
 
 export const COMPANION = {
@@ -111,7 +113,8 @@ export class CompanionBrain {
         this.nextSpot = t + Phaser.Math.FloatBetween(COMPANION.every[0], COMPANION.every[1]);
         // prefere o lado de onde o herói veio ou os lados (não fica na frente dele)
         const back = Math.atan2(-sc.facing.y, -sc.facing.x);
-        this.spot = { a: back + Phaser.Math.FloatBetween(-2, 2), r: Phaser.Math.FloatBetween(COMPANION.roam[0], COMPANION.roam[1]) };
+        const room = this.style.room ?? 12;
+        this.spot = { a: back + Phaser.Math.FloatBetween(-2, 2), r: Phaser.Math.FloatBetween(COMPANION.roam[0] + room, COMPANION.roam[1] + room * 1.3) };
       }
       gx = this.spotX;
       gy = this.spotY;
@@ -132,6 +135,16 @@ export class CompanionBrain {
     this.vy += (wantY - this.vy) * k;
     this.x += this.vx * dt;
     this.y += this.vy * dt;
+    // espaço pessoal: não fica em cima do herói (sai de perto devagar, sem tranco)
+    const gap = (this.style.room ?? 12) + 14;
+    const hx = this.x - p.x;
+    const hy = this.y - p.y;
+    const hd = Math.hypot(hx, hy);
+    if (hd < gap && this.state !== 'return') {
+      const push = (gap - hd) * Math.min(1, dt * 6);
+      this.x += (hd > 0.1 ? hx / hd : 1) * push;
+      this.y += (hd > 0.1 ? hy / hd : 0) * push;
+    }
     this.walked += this.speed * dt;
     if (!this.style.flies) sc.walls.pushOut(this, 7);
   }

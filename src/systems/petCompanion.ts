@@ -52,6 +52,8 @@ const STYLE: Record<PetDef['id'], Omit<CompanionStyle, 'flies'>> = {
 };
 /** Preparar e atacar (s): o pet mostra os quadros antes e durante o golpe. */
 const WINDUP = 0.22;
+/** Tamanho do pet na partida por estágio (os pequenos crescem mais; o Supremo já tem porte de chefe). */
+const GAME_SCALE = [1.45, 1.4, 1.3, 1.2, 1.05];
 const STRIKE = 0.28;
 
 export class PetCompanion {
@@ -89,8 +91,9 @@ export class PetCompanion {
     this.power = petPower(state.level, this.stage, state.plus);
     this.plus = state.plus;
     const p = sc.player;
-    this.img = sc.add.image(p.x - 20, p.y, 'atlas', frameName(this.form.texture)).setOrigin(0.5, 0.95);
-    this.brain = new CompanionBrain(sc, p.x - 20, p.y, { ...STYLE[id], flies: this.def.flies });
+    this.img = sc.add.image(p.x - 20, p.y, 'atlas', frameName(this.form.texture)).setOrigin(0.5, 0.95).setScale(GAME_SCALE[this.stage]);
+    // espaço pessoal: metade da largura na tela (o pet grande passeia mais longe do herói)
+    this.brain = new CompanionBrain(sc, p.x - 40, p.y, { ...STYLE[id], flies: this.def.flies, room: Math.min(40, this.lw * 0.5) });
     this.shadow = sc.add.image(this.img.x, this.img.y, 'atlas', frameName('shadow')).setAlpha(0.45);
     if (this.stage >= 3) {
       this.aura = sc.add.image(0, 0, 'atlas', frameName('glow')).setTint(COLOR[this.def.id]).setBlendMode(Phaser.BlendModes.ADD).setDepth(LAYER.groundFx);
@@ -172,12 +175,13 @@ export class PetCompanion {
     if (this.def.flies) {
       this.img.setOrigin(0.5, 1.22 + Math.sin(t * 3) * 0.05);
       // inclina na direção em que voa
-      this.img.setScale(1).setRotation(Phaser.Math.Clamp(b.vx / 600, -0.12, 0.12));
+      this.img.setScale(GAME_SCALE[this.stage]).setRotation(Phaser.Math.Clamp(b.vx / 600, -0.12, 0.12));
     } else {
       // pulinhos só andando, no ritmo do passo
       const hop = moving ? Math.abs(Math.sin(b.walked * 0.18)) * Math.min(1, b.speed / 50) : 0;
       this.img.setOrigin(0.5, 0.95 + hop * (this.stage < 2 ? 0.15 : 0.04));
-      this.img.setScale(1 + (1 - hop) * 0.04 * (moving ? 1 : 0), 1 - (1 - hop) * 0.04 * (moving ? 1 : 0)).setRotation(0);
+      const gs = GAME_SCALE[this.stage];
+      this.img.setScale(gs * (1 + (1 - hop) * 0.04 * (moving ? 1 : 0)), gs * (1 - (1 - hop) * 0.04 * (moving ? 1 : 0))).setRotation(0);
     }
     // olha para o alvo; sem alvo, para onde anda (ou para onde o herói olha)
     const target = b.target;

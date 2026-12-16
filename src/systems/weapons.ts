@@ -1059,9 +1059,37 @@ export class WeaponSystem {
     ];
     for (const [lw, c, a] of layers) {
       gfx.lineStyle(lw, c, a).fillStyle(c, a);
-      for (let i = 1; i < path.length; i++) gfx.lineBetween(path[i - 1].x, path[i - 1].y, path[i].x, path[i].y);
-      // juntas arredondadas (sem fresta nas quinas dos rebotes)
+      for (let i = 1; i < path.length; i++) {
+        // o primeiro trecho começa depois do cone da saída (a linha grossa começaria com uma quina reta)
+        let ax = path[i - 1].x;
+        let ay = path[i - 1].y;
+        if (i === 1) {
+          const len = Math.hypot(path[1].x - ax, path[1].y - ay) || 1;
+          const f = Math.min(len, 18) / len;
+          ax += (path[1].x - ax) * f;
+          ay += (path[1].y - ay) * f;
+        }
+        gfx.lineBetween(ax, ay, path[i].x, path[i].y);
+      }
+      // juntas e pontas arredondadas (sem fresta nas quinas dos rebotes nem a ponta quadrada na saída)
       for (let i = 1; i < path.length - 1; i++) gfx.fillCircle(path[i].x, path[i].y, lw / 2);
+      if (path.length > 1) gfx.fillCircle(path[path.length - 1].x, path[path.length - 1].y, lw / 2);
+    }
+    // saída do feixe: o feixe nasce fino num ponto de luz e abre até a largura cheia (cone), sem quina
+    if (path.length > 1) {
+      const a0 = path[0];
+      const a1 = path[1];
+      const len = Math.hypot(a1.x - a0.x, a1.y - a0.y) || 1;
+      const ux = (a1.x - a0.x) / len;
+      const uy = (a1.y - a0.y) / len;
+      const nx = -uy;
+      const ny = ux;
+      const flare = Math.min(len, 18);
+      for (const [lw, c, a] of layers) {
+        gfx.fillStyle(c, a);
+        gfx.fillTriangle(a0.x - ux * 2, a0.y - uy * 2, a0.x + ux * flare + nx * lw / 2, a0.y + uy * flare + ny * lw / 2, a0.x + ux * flare - nx * lw / 2, a0.y + uy * flare - ny * lw / 2);
+        gfx.fillCircle(a0.x, a0.y, Math.min(lw, width) * 0.35);
+      }
     }
     // pulsos de luz correndo do herói para a ponta
     const gap = 54;
